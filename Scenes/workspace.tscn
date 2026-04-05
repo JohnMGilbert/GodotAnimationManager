@@ -140,10 +140,10 @@ button_bar_scale = 2.0
 
 [node name="ButtonBar" type="Panel" parent="MarginContainer/RootVBox/VS_Main_Assets/HS_Edit_Sidebar/BuilderPanel/BuilderOverlay"]
 unique_name_in_owner = true
-offset_left = 29.0
-offset_top = 28.0
-offset_right = 66.0
-offset_bottom = 177.0
+offset_left = 15.0
+offset_top = 14.0
+offset_right = 52.0
+offset_bottom = 163.0
 scale = Vector2(2, 2)
 theme_override_styles/panel = SubResource("StyleBoxFlat_f0813")
 
@@ -217,10 +217,10 @@ unique_name_in_owner = true
 anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
-offset_left = -1260.0
-offset_top = 28.0
-offset_right = -1176.0
-offset_bottom = 64.0
+offset_left = -98.0
+offset_top = 14.0
+offset_right = -14.0
+offset_bottom = 50.0
 theme = ExtResource("2_o2a2a")
 
 [node name="Btn_ZoomOut" type="Button" parent="MarginContainer/RootVBox/VS_Main_Assets/HS_Edit_Sidebar/BuilderPanel/BuilderOverlay/ZoomControls"]

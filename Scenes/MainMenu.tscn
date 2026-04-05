@@ -1,10 +1,11 @@
-[gd_scene load_steps=9 format=3 uid="uid://co8jp6sy2u541"]
+[gd_scene load_steps=10 format=3 uid="uid://co8jp6sy2u541"]
 
 [ext_resource type="Script" path="res://Scenes/MainMenu.gd" id="1_12pkj"]
 [ext_resource type="Theme" uid="uid://b4ecs3e4crxki" path="res://Assets/mm_theme.tres" id="2_j0n5o"]
 [ext_resource type="Theme" uid="uid://b4eob2ew7phm" path="res://Assets/theme_1.tres" id="3_3ehsq"]
 [ext_resource type="FontFile" uid="uid://bjpm2qkneqm4m" path="res://Assets/Pretendo.ttf" id="3_e6y78"]
 [ext_resource type="FontFile" uid="uid://cr84p7hiulgxe" path="res://Assets/game_boy_1989.ttf" id="4_y1m7t"]
+[ext_resource type="FontFile" uid="uid://lpycw074j1m6" path="res://Assets/Gixel.ttf" id="5_l6jg0"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_wiokl"]
 bg_color = Color(0.603922, 0.133333, 0.341176, 1)
@@ -39,6 +40,7 @@ layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_right = 11.0
 grow_horizontal = 2
 grow_vertical = 2
 
@@ -109,10 +111,10 @@ offset_right = 2100.0
 offset_bottom = 75.0
 theme_override_styles/panel = SubResource("StyleBoxFlat_oufeq")
 
-[node name="Node2D" type="Node2D" parent="RootMarginContainer"]
+[node name="GBScreenNode2D" type="Node2D" parent="RootMarginContainer"]
 position = Vector2(80, 68)
 
-[node name="Panel" type="Panel" parent="RootMarginContainer/Node2D"]
+[node name="Panel" type="Panel" parent="RootMarginContainer/GBScreenNode2D"]
 offset_left = 100.0
 offset_top = 120.0
 offset_right = 1300.0
@@ -121,81 +123,186 @@ size_flags_horizontal = 3
 size_flags_vertical = 3
 theme_override_styles/panel = SubResource("StyleBoxFlat_ogilt")
 
-[node name="CenterContainer" type="CenterContainer" parent="RootMarginContainer/Node2D/Panel"]
+[node name="CenterContainer" type="CenterContainer" parent="RootMarginContainer/GBScreenNode2D/Panel"]
 layout_mode = 2
 anchor_right = 1.0
 anchor_bottom = 1.0
+offset_left = 150.0
+offset_top = 64.0
+offset_right = -150.0
+offset_bottom = -64.0
 
-[node name="MarginContainer" type="MarginContainer" parent="RootMarginContainer/Node2D/Panel/CenterContainer"]
+[node name="VBoxContainer" type="VBoxContainer" parent="RootMarginContainer/GBScreenNode2D/Panel/CenterContainer"]
 layout_mode = 2
 theme = ExtResource("2_j0n5o")
-theme_override_constants/margin_left = 120
-theme_override_constants/margin_top = 75
-theme_override_constants/margin_right = 120
-theme_override_constants/margin_bottom = 80
 
-[node name="VBoxContainer" type="VBoxContainer" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer"]
-layout_mode = 2
-alignment = 1
-
-[node name="NewDialog" type="FileDialog" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-title = "Create New Project"
-size = Vector2i(444, 178)
-theme = ExtResource("3_3ehsq")
-
-[node name="OpenDialog" type="FileDialog" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-size = Vector2i(444, 178)
-theme = ExtResource("3_3ehsq")
-
-[node name="NoticeDialog" type="AcceptDialog" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-theme = ExtResource("3_3ehsq")
-
-[node name="ActionRow" type="HBoxContainer" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer"]
-layout_mode = 2
-theme_override_constants/separation = 20
-alignment = 1
-
-[node name="NewProject" type="Button" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer/ActionRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 60)
-layout_mode = 2
-text = "New Project"
-
-[node name="OpenProject" type="Button" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer/ActionRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(200, 2.08165e-12)
-layout_mode = 2
-text = "Open Project"
-
-[node name="SecondaryRow" type="HBoxContainer" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer"]
-layout_mode = 2
-theme_override_constants/separation = 16
-alignment = 2
-
-[node name="Remove" type="Button" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer/SecondaryRow"]
+[node name="RecentProjectsLabel" type="Label" parent="RootMarginContainer/GBScreenNode2D/Panel/CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-text = "Remove Selected"
-
-[node name="Quit" type="Button" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer/SecondaryRow"]
-unique_name_in_owner = true
-custom_minimum_size = Vector2(140, 0)
-layout_mode = 2
-text = "Quit"
-
-[node name="Label2" type="Label" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer"]
-visible = false
-layout_mode = 2
+theme_override_colors/font_color = Color(0.379811, 0.379811, 0.37981, 1)
+theme_override_fonts/font = ExtResource("5_l6jg0")
 text = "Recent Projects"
-horizontal_alignment = 1
 
-[node name="RecentList" type="ItemList" parent="RootMarginContainer/Node2D/Panel/CenterContainer/MarginContainer/VBoxContainer"]
+[node name="VBoxRecentList" type="VBoxContainer" parent="RootMarginContainer/GBScreenNode2D/Panel/CenterContainer/VBoxContainer"]
 unique_name_in_owner = true
 visible = false
 custom_minimum_size = Vector2(420, 180)
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="Node2D" type="Node2D" parent="."]
+position = Vector2(66, 479)
+
+[node name="VBoxContainer" type="VBoxContainer" parent="Node2D"]
+offset_left = 564.0
+offset_top = 427.0
+offset_right = 996.0
+offset_bottom = 643.0
+alignment = 1
+
+[node name="NewDialog" type="FileDialog" parent="Node2D/VBoxContainer"]
+unique_name_in_owner = true
+title = "Create New Project"
+size = Vector2i(444, 185)
+theme = ExtResource("3_3ehsq")
+
+[node name="OpenDialog" type="FileDialog" parent="Node2D/VBoxContainer"]
+unique_name_in_owner = true
+size = Vector2i(444, 185)
+theme = ExtResource("3_3ehsq")
+
+[node name="NoticeDialog" type="AcceptDialog" parent="Node2D/VBoxContainer"]
+unique_name_in_owner = true
+theme = ExtResource("3_3ehsq")
+
+[node name="ActionRow" type="HBoxContainer" parent="Node2D/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 20
+alignment = 1
+
+[node name="NewProjectShell" type="Control" parent="Node2D/VBoxContainer/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(206, 68)
+layout_mode = 2
+
+[node name="NewProjectShadow" type="Panel" parent="Node2D/VBoxContainer/ActionRow/NewProjectShell"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="NewProjectFace" type="PanelContainer" parent="Node2D/VBoxContainer/ActionRow/NewProjectShell"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -6.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="NewProject" type="Button" parent="Node2D/VBoxContainer/ActionRow/NewProjectShell/NewProjectFace"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "New Project"
+flat = true
+
+[node name="OpenProjectShell" type="Control" parent="Node2D/VBoxContainer/ActionRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(206, 68)
+layout_mode = 2
+
+[node name="OpenProjectShadow" type="Panel" parent="Node2D/VBoxContainer/ActionRow/OpenProjectShell"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="OpenProjectFace" type="PanelContainer" parent="Node2D/VBoxContainer/ActionRow/OpenProjectShell"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -6.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="OpenProject" type="Button" parent="Node2D/VBoxContainer/ActionRow/OpenProjectShell/OpenProjectFace"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "Open Project"
+flat = true
+
+[node name="SecondaryRow" type="HBoxContainer" parent="Node2D/VBoxContainer"]
+layout_mode = 2
+theme_override_constants/separation = 16
+alignment = 2
+
+[node name="Remove" type="Button" parent="Node2D/VBoxContainer/SecondaryRow"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "Remove Selected"
+
+[node name="QuitShell" type="Control" parent="Node2D/VBoxContainer/SecondaryRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(146, 68)
+layout_mode = 2
+
+[node name="QuitShadow" type="Panel" parent="Node2D/VBoxContainer/SecondaryRow/QuitShell"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 6.0
+offset_top = 8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="QuitFace" type="PanelContainer" parent="Node2D/VBoxContainer/SecondaryRow/QuitShell"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = -6.0
+offset_bottom = -8.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="Quit" type="Button" parent="Node2D/VBoxContainer/SecondaryRow/QuitShell/QuitFace"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 60)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+text = "Quit"
+flat = true
