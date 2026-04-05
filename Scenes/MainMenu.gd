@@ -1,12 +1,12 @@
 # scenes/MainMenu.gd
 extends Control
 
-const MENU_BUTTON_BORDER_RAISED := Color(1, 1, 1, 0.34)
-const MENU_BUTTON_BORDER_PRESSED := Color(0, 0, 0, 0.28)
-const MENU_BUTTON_SHADOW_RAISED := Color(0, 0, 0, 0.14)
-const MENU_BUTTON_SHADOW_PRESSED := Color(0, 0, 0, 0.08)
-const MENU_BUTTON_BASE_PLATE := Color(0.278431, 0.0431373, 0.145098, 1)
-const MENU_BUTTON_BASE_PLATE_BORDER := Color(0, 0, 0, 0.32)
+const MENU_BUTTON_BORDER_RAISED := Color(1, 0.930000, 0.960000, 0.28)
+const MENU_BUTTON_BORDER_PRESSED := Color(0.180000, 0.030000, 0.090000, 0.72)
+const MENU_BUTTON_SHADOW_RAISED := Color(0.180000, 0.030000, 0.090000, 0.34)
+const MENU_BUTTON_SHADOW_PRESSED := Color(0.180000, 0.030000, 0.090000, 0.18)
+const MENU_BUTTON_BASE_PLATE := Color(0.341176, 0.0705882, 0.184314, 1)
+const MENU_BUTTON_BASE_PLATE_BORDER := Color(0.137255, 0.0196078, 0.0745098, 0.9)
 const MENU_BUTTON_FACE_NORMAL := Color(0.603922, 0.133333, 0.341176, 1)
 const MENU_BUTTON_FACE_HOVER := Color(0.713725, 0.243137, 0.45098, 1)
 const MENU_BUTTON_FACE_PRESSED := Color(0.494118, 0.109804, 0.278431, 1)
@@ -141,26 +141,26 @@ func _make_menu_button_face_style(bg_color: Color, is_pressed: bool) -> StyleBox
 	style.border_width_left = 2
 	style.border_width_top = 2
 	style.border_width_right = 2
-	style.border_width_bottom = 2
+	style.border_width_bottom = 3 if is_pressed else 2
 	style.border_color = MENU_BUTTON_BORDER_PRESSED if is_pressed else MENU_BUTTON_BORDER_RAISED
 	style.corner_radius_top_left = MENU_BUTTON_CORNER_RADIUS
 	style.corner_radius_top_right = MENU_BUTTON_CORNER_RADIUS
 	style.corner_radius_bottom_right = MENU_BUTTON_CORNER_RADIUS
 	style.corner_radius_bottom_left = MENU_BUTTON_CORNER_RADIUS
 	style.shadow_color = MENU_BUTTON_SHADOW_PRESSED if is_pressed else MENU_BUTTON_SHADOW_RAISED
-	style.shadow_size = 0 if is_pressed else 2
-	style.shadow_offset = Vector2.ZERO if is_pressed else Vector2(1, 1)
+	style.shadow_size = 1 if is_pressed else 3
+	style.shadow_offset = Vector2(0, 1) if is_pressed else Vector2(1, 2)
 
 	if is_pressed:
-		style.content_margin_left = 0
-		style.content_margin_top = 2
-		style.content_margin_right = 1
-		style.content_margin_bottom = 0
-	else:
 		style.content_margin_left = 1
-		style.content_margin_top = 0
+		style.content_margin_top = 2
 		style.content_margin_right = 0
-		style.content_margin_bottom = 2
+		style.content_margin_bottom = 1
+	else:
+		style.content_margin_left = 2
+		style.content_margin_top = 1
+		style.content_margin_right = 1
+		style.content_margin_bottom = 3
 
 	return style
 
@@ -169,13 +169,16 @@ func _make_menu_button_shadow_style() -> StyleBoxFlat:
 	style.bg_color = MENU_BUTTON_BASE_PLATE
 	style.border_width_left = 2
 	style.border_width_top = 2
-	style.border_width_right = 2
-	style.border_width_bottom = 2
+	style.border_width_right = 3
+	style.border_width_bottom = 3
 	style.border_color = MENU_BUTTON_BASE_PLATE_BORDER
 	style.corner_radius_top_left = MENU_BUTTON_CORNER_RADIUS
 	style.corner_radius_top_right = MENU_BUTTON_CORNER_RADIUS
 	style.corner_radius_bottom_right = MENU_BUTTON_CORNER_RADIUS
 	style.corner_radius_bottom_left = MENU_BUTTON_CORNER_RADIUS
+	style.shadow_color = Color(0, 0, 0, 0.18)
+	style.shadow_size = 2
+	style.shadow_offset = Vector2(0, 2)
 	return style
 
 func _set_menu_button_depth(face: PanelContainer, shadow: Panel, face_depth: Vector2) -> void:
@@ -197,7 +200,8 @@ func _apply_main_menu_window_size() -> void:
 	if window == null:
 		return
 	window.mode = Window.MODE_WINDOWED
-	window.size = Vector2i(1600, 1000)
+	window.size = Vector2i(1590, 1160)
+
 
 func debug_print_cwd():
 	var dir := DirAccess.open(".")
