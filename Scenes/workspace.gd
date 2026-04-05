@@ -25,7 +25,11 @@ const ASSET_TAB_BASE_PLATE := Color(0.278431, 0.0431373, 0.145098, 1)
 const ASSET_TAB_BASE_PLATE_BORDER := Color(0, 0, 0, 0.32)
 const ASSET_TAB_ICON_RAISED := Color(0.152941, 0.160784, 0.160784, 1)
 const ASSET_TAB_ICON_PRESSED := Color(0.152941, 0.160784, 0.160784, 0.70)
-const SPRITE_CONTEXT_DELETE_ID := 1
+const SPRITE_CONTEXT_TAG_SELECTED_ID := 1
+const SPRITE_CONTEXT_DELETE_ID := 2
+const SPRITE_ICON_SIZE_MIN := 32
+const SPRITE_ICON_SIZE_MAX := 192
+const SPRITE_ICON_SIZE_STEP := 16
 
 # Editor-state file (lives alongside the .aam in the project dir)
 const EDITOR_STATE_FILE := ".aam_editor.json"
@@ -67,6 +71,8 @@ var _asset_tab_shadow_style: StyleBoxFlat
 # Sprites UI
 @onready var list_sprites: ItemList      = %List_Sprites
 @onready var btn_import_sprites: Button  = %Btn_ImportSprites
+@onready var btn_sprite_size_down: Button = %Btn_SpriteSizeDown
+@onready var btn_sprite_size_up: Button = %Btn_SpriteSizeUp
 @onready var fd_import_sprites: FileDialog = $FD_Import_Sprites
 @onready var drag_indicator_lable: Label = %DragIndicatorLabel
 @onready var sprite_asset_context_menu: PopupMenu = %SpriteAssetContextMenu
@@ -142,10 +148,10 @@ var preview_controller: PreviewController = null
 # Sprite tag filter + tag editing
 @onready var filter_sprites: OptionButton = %Filter_Sprites
 @onready var btn_add_tags: Button         = %Btn_AddTags
-@onready var opt_existing_tags: OptionButton = %Option_ExistingTags
 
 @onready var win_add_tag: Window          = %Win_AddTag
 @onready var edit_tag_name: LineEdit      = %LineEdit_TagName
+@onready var popup_tag_suggestions: PopupMenu = %TagSuggestionsPopup
 @onready var lbl_tag_exists: Label        = %Label_TagExists
 @onready var btn_tag_submit: Button       = %Btn_TagSubmit
 @onready var btn_tag_cancel: Button       = %Btn_TagCancel
@@ -174,6 +180,7 @@ func _ready() -> void:
 
 	_wire_sprite_import_ui()
 	_wire_sound_import_ui()
+	_wire_sprite_size_controls()
 	_setup_inspector_dropdowns()
 
 	_setup_sprite_list()
@@ -197,17 +204,18 @@ func _ready() -> void:
 		btn_add_tags.pressed.connect(_on_Btn_AddTags_pressed)
 
 	if btn_tag_cancel:
-		btn_tag_cancel.pressed.connect(func() -> void:
-			win_add_tag.hide()
-		)
+		btn_tag_cancel.pressed.connect(_close_add_tag_window)
 
 	if win_add_tag:
-		win_add_tag.close_requested.connect(func() -> void:
-			win_add_tag.hide()
-		)
+		win_add_tag.close_requested.connect(_close_add_tag_window)
 
 	if btn_tag_submit:
 		btn_tag_submit.pressed.connect(_on_Btn_TagSubmit_pressed)
+
+	if edit_tag_name:
+		edit_tag_name.text_submitted.connect(func(_text: String) -> void:
+			_on_Btn_TagSubmit_pressed()
+		)
 
 	if list_sprites:
 		list_sprites.gui_input.connect(_on_list_sprites_gui_input)
@@ -253,8 +261,8 @@ func _ready() -> void:
 		btn_eraser.button_pressed = false
 		btn_eraser.pressed.connect(_on_eraser_pressed)
 		
-	if opt_existing_tags:
-		opt_existing_tags.item_selected.connect(_on_ExistingTag_item_selected)
+	if popup_tag_suggestions:
+		popup_tag_suggestions.id_pressed.connect(_on_tag_suggestion_id_pressed)
 
 	if sprite_asset_context_menu:
 		sprite_asset_context_menu.id_pressed.connect(_on_sprite_asset_context_menu_id_pressed)
@@ -700,29 +708,59 @@ func _normalize_tag_input(raw: String) -> String:
 			filtered.append(p)
 	return " ".join(filtered)
 
-func _refresh_existing_tags_option_button() -> void:
-	if opt_existing_tags == null:
+func _refresh_tag_suggestions_popup(filter_text: String) -> void:
+	if popup_tag_suggestions == null or edit_tag_name == null:
 		return
 
-	opt_existing_tags.clear()
-	opt_existing_tags.add_item("Use existing tag...")  # index 0
+	popup_tag_suggestions.clear()
 
 	var tags := ProjectModel.get_all_tags()
-	for t in tags:
-		opt_existing_tags.add_item(t)
+	var normalized_filter := _normalize_tag_input(filter_text)
+	var match_count := 0
+	var max_text_width := 0.0
+	var popup_font := popup_tag_suggestions.get_theme_font("font")
+	var popup_font_size := popup_tag_suggestions.get_theme_font_size("font_size")
+	if popup_font == null:
+		popup_font = popup_tag_suggestions.get_theme_default_font()
+	if popup_font_size <= 0:
+		popup_font_size = popup_tag_suggestions.get_theme_default_font_size()
+	for i in range(tags.size()):
+		var tag := String(tags[i])
+		if normalized_filter != "" and tag.find(normalized_filter) == -1:
+			continue
+		popup_tag_suggestions.add_item(tag, i)
+		match_count += 1
+		if popup_font:
+			max_text_width = maxf(max_text_width, popup_font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, popup_font_size).x)
 
-	opt_existing_tags.select(0)
-	
-func _on_ExistingTag_item_selected(index: int) -> void:
-	if opt_existing_tags == null:
+	if match_count == 0 or normalized_filter == "":
+		popup_tag_suggestions.hide()
 		return
 
-	if index <= 0:
-		return  # "Use existing tag..." placeholder
+	var popup_position := edit_tag_name.get_screen_position() + Vector2(0.0, edit_tag_name.size.y)
+	var popup_height := match_count * 24 + 8
+	var popup_width := int(ceil(max_text_width)) + 56
+	if popup_width <= 0:
+		popup_width = int(edit_tag_name.size.x)
+	popup_width = maxi(popup_width, int(edit_tag_name.size.x))
+	popup_tag_suggestions.position = Vector2i(int(popup_position.x), int(popup_position.y))
+	popup_tag_suggestions.size = Vector2i(popup_width, popup_height)
+	popup_tag_suggestions.popup()
 
-	var tag_text := opt_existing_tags.get_item_text(index)
+func _on_tag_suggestion_id_pressed(id: int) -> void:
+	if popup_tag_suggestions == null:
+		return
+
+	var item_index := popup_tag_suggestions.get_item_index(id)
+	if item_index < 0:
+		return
+
+	var tag_text := popup_tag_suggestions.get_item_text(item_index)
 	edit_tag_name.text = tag_text
+	edit_tag_name.caret_column = tag_text.length()
 	_update_tag_name_feedback(tag_text)
+	popup_tag_suggestions.hide()
+	edit_tag_name.grab_focus()
 
 
 func _get_selected_sprite_asset_ids() -> PackedStringArray:
@@ -813,9 +851,23 @@ func _on_sprite_files_selected(files: PackedStringArray) -> void:
 	_refresh_sprite_list()
 
 
+func _wire_sprite_size_controls() -> void:
+	if btn_sprite_size_down:
+		btn_sprite_size_down.pressed.connect(func() -> void:
+			_adjust_sprite_icon_size(-SPRITE_ICON_SIZE_STEP)
+		)
+
+	if btn_sprite_size_up:
+		btn_sprite_size_up.pressed.connect(func() -> void:
+			_adjust_sprite_icon_size(SPRITE_ICON_SIZE_STEP)
+		)
+
+
 func _setup_sprite_list() -> void:
 	if list_sprites == null:
 		return
+	sprite_icon_size = clampi(sprite_icon_size, SPRITE_ICON_SIZE_MIN, SPRITE_ICON_SIZE_MAX)
+	list_sprites.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	list_sprites.icon_mode = ItemList.ICON_MODE_TOP
 	list_sprites.same_column_width = true
 	list_sprites.fixed_icon_size = Vector2i(sprite_icon_size, sprite_icon_size)
@@ -823,12 +875,30 @@ func _setup_sprite_list() -> void:
 	list_sprites.allow_reselect = true
 	list_sprites.add_theme_font_size_override("font_size", sprite_label_font_size)
 
+	if btn_sprite_size_down:
+		btn_sprite_size_down.disabled = sprite_icon_size <= SPRITE_ICON_SIZE_MIN
+	if btn_sprite_size_up:
+		btn_sprite_size_up.disabled = sprite_icon_size >= SPRITE_ICON_SIZE_MAX
+
+
+func _adjust_sprite_icon_size(delta: int) -> void:
+	var next_size := clampi(sprite_icon_size + delta, SPRITE_ICON_SIZE_MIN, SPRITE_ICON_SIZE_MAX)
+	if next_size == sprite_icon_size:
+		return
+
+	sprite_icon_size = next_size
+	_setup_sprite_list()
+	_refresh_sprite_list()
+
+
 
 func _setup_sprite_asset_context_menu() -> void:
 	if sprite_asset_context_menu == null:
 		return
 
 	sprite_asset_context_menu.clear()
+	sprite_asset_context_menu.add_item("Tag Selected", SPRITE_CONTEXT_TAG_SELECTED_ID)
+	sprite_asset_context_menu.add_separator()
 	sprite_asset_context_menu.add_item("Delete", SPRITE_CONTEXT_DELETE_ID)
 
 
@@ -902,20 +972,22 @@ func _on_list_sprites_gui_input(event: InputEvent) -> void:
 
 
 func _on_sprite_asset_context_menu_id_pressed(id: int) -> void:
-	if id != SPRITE_CONTEXT_DELETE_ID:
-		return
-	if _pending_delete_sprite_asset_ids.is_empty():
-		return
+	match id:
+		SPRITE_CONTEXT_TAG_SELECTED_ID:
+			_open_add_tag_window(_get_selected_sprite_asset_ids())
+		SPRITE_CONTEXT_DELETE_ID:
+			if _pending_delete_sprite_asset_ids.is_empty():
+				return
 
-	if lbl_delete_sprite_message:
-		if _pending_delete_sprite_asset_ids.size() > 1:
-			lbl_delete_sprite_message.text = "Delete \"Multiple sprites\"?\n\nThese assets will be removed from the entire project."
-		else:
-			var asset_name := _truncate_display_name(_pending_delete_sprite_asset_ids[0].get_file())
-			lbl_delete_sprite_message.text = "Delete \"%s\"?\n\nThis asset will be removed from the entire project." % asset_name
+			if lbl_delete_sprite_message:
+				if _pending_delete_sprite_asset_ids.size() > 1:
+					lbl_delete_sprite_message.text = "Delete \"Multiple sprites\"?\n\nThese assets will be removed from the entire project."
+				else:
+					var asset_name := _truncate_display_name(_pending_delete_sprite_asset_ids[0].get_file())
+					lbl_delete_sprite_message.text = "Delete \"%s\"?\n\nThis asset will be removed from the entire project." % asset_name
 
-	if win_delete_sprite_confirm:
-		win_delete_sprite_confirm.popup_centered()
+			if win_delete_sprite_confirm:
+				win_delete_sprite_confirm.popup_centered()
 
 
 func _on_delete_sprite_cancel_pressed() -> void:
@@ -967,22 +1039,30 @@ func _on_Btn_AddTags_pressed() -> void:
 		_notify("Select one or more sprites first to add a tag.")
 		return
 
+	_open_add_tag_window(asset_ids)
+
+func _open_add_tag_window(asset_ids: PackedStringArray) -> void:
+	if asset_ids.is_empty() or win_add_tag == null or edit_tag_name == null:
+		return
+
 	_pending_tag_asset_ids = asset_ids
 	edit_tag_name.text = ""
 	_update_tag_name_feedback("")
-	_refresh_existing_tags_option_button()
+	if popup_tag_suggestions:
+		popup_tag_suggestions.hide()
 
 	# Optional: update window title to show count
 	if _pending_tag_asset_ids.size() == 1:
-		win_add_tag.title = "Add Tag"
+		win_add_tag.title = "Tag Selected"
 	else:
-		win_add_tag.title = "Add Tag to %d sprites" % _pending_tag_asset_ids.size()
+		win_add_tag.title = "Tag %d Selected Sprites" % _pending_tag_asset_ids.size()
 
 	win_add_tag.popup_centered()
 	edit_tag_name.grab_focus()
 	
 func _on_TagName_text_changed(new_text: String) -> void:
 	_update_tag_name_feedback(new_text)
+	_refresh_tag_suggestions_popup(new_text)
 
 func _update_tag_name_feedback(raw: String) -> void:
 	if lbl_tag_exists == null or edit_tag_name == null:
@@ -1007,12 +1087,13 @@ func _update_tag_name_feedback(raw: String) -> void:
 		
 func _on_Btn_TagSubmit_pressed() -> void:
 	if _pending_tag_asset_ids.is_empty():
-		win_add_tag.hide()
+		_close_add_tag_window()
 		return
 
 	var norm := _normalize_tag_input(edit_tag_name.text)
 	if norm == "":
-		win_add_tag.hide()
+		_notify("Enter a tag name before clicking OK.")
+		edit_tag_name.grab_focus()
 		return
 
 	var tag_arr := PackedStringArray([norm])
@@ -1023,7 +1104,17 @@ func _on_Btn_TagSubmit_pressed() -> void:
 	_refresh_sprite_tag_filter_options()
 	_refresh_sprite_list()
 
-	win_add_tag.hide()
+	_close_add_tag_window()
+
+func _close_add_tag_window() -> void:
+	_pending_tag_asset_ids = PackedStringArray()
+	if edit_tag_name:
+		edit_tag_name.text = ""
+		_update_tag_name_feedback("")
+	if popup_tag_suggestions:
+		popup_tag_suggestions.hide()
+	if win_add_tag:
+		win_add_tag.hide()
 # -------------------------------------------------------------------
 # SOUND IMPORT / LIST  (parallel to sprites)
 # -------------------------------------------------------------------
@@ -1114,11 +1205,13 @@ func _thumb_from_path(abs: String, box: int) -> Texture2D:
 	var w: int = img.get_width()
 	var h: int = img.get_height()
 	var longest: float = float(max(w, h))
-	if longest > float(box):
+	if longest != float(box) and longest > 0.0:
 		var scale := float(box) / longest
 		var nw := int(round(w * scale))
 		var nh := int(round(h * scale))
-		img.resize(nw, nh, Image.INTERPOLATE_LANCZOS)
+		nw = maxi(nw, 1)
+		nh = maxi(nh, 1)
+		img.resize(nw, nh, Image.INTERPOLATE_NEAREST)
 
 	return ImageTexture.create_from_image(img)
 
