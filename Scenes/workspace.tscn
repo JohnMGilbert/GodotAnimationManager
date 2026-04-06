@@ -1088,6 +1088,14 @@ modulate = Color(0.729412, 0.211765, 0.254902, 1)
 layout_mode = 2
 text = "Tag already exists."
 
+[node name="Label_TagCategory" type="Label" parent="Win_AddTag/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Tag Category:"
+
+[node name="OptionButton_TagCategory" type="OptionButton" parent="Win_AddTag/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+
 [node name="HBoxContainer" type="HBoxContainer" parent="Win_AddTag/MarginContainer/VBoxContainer"]
 layout_mode = 2
 

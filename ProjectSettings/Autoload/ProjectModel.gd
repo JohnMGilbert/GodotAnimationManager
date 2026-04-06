@@ -32,10 +32,25 @@ var data: Dictionary = {
 		"audio": []
 	},
 	"export": {},
-	"asset_tags": {}
+	"asset_tags": {},
+	"tag_definitions": {}
 }
 
 const EXPORT_SCHEMA_VERSION := "gam_export.v1"
+const TAG_CATEGORY_UNLABELED := "unlabeled"
+const TAG_CATEGORY_CHARACTERS := "characters"
+const TAG_CATEGORY_WALLS := "walls"
+const TAG_CATEGORY_DECORATIONS := "decorations"
+const TAG_CATEGORY_UI := "ui"
+const TAG_CATEGORY_BUILDINGS := "buildings"
+const TAG_CATEGORY_IDS := [
+	TAG_CATEGORY_UNLABELED,
+	TAG_CATEGORY_CHARACTERS,
+	TAG_CATEGORY_WALLS,
+	TAG_CATEGORY_DECORATIONS,
+	TAG_CATEGORY_UI,
+	TAG_CATEGORY_BUILDINGS,
+]
 
 
 func get_animation_names() -> PackedStringArray:
@@ -459,6 +474,12 @@ func _get_asset_tags_dict() -> Dictionary:
 	return data["asset_tags"]
 
 
+func _get_tag_definitions_dict() -> Dictionary:
+	if not data.has("tag_definitions") or not (data["tag_definitions"] is Dictionary):
+		data["tag_definitions"] = {}
+	return data["tag_definitions"]
+
+
 func get_asset_tags(asset_id: String) -> PackedStringArray:
 	var tags_dict := _get_asset_tags_dict()
 	if not tags_dict.has(asset_id):
@@ -481,6 +502,49 @@ func get_asset_tags(asset_id: String) -> PackedStringArray:
 	return PackedStringArray(out)
 
 
+func normalize_tag_category(raw: String) -> String:
+	var normalized := String(raw).strip_edges().to_lower()
+	if TAG_CATEGORY_IDS.has(normalized):
+		return normalized
+	return TAG_CATEGORY_UNLABELED
+
+
+func get_tag_category(tag: String) -> String:
+	var normalized_tag := _normalize_single_tag(tag)
+	if normalized_tag == "":
+		return TAG_CATEGORY_UNLABELED
+
+	var tag_definitions := _get_tag_definitions_dict()
+	if not tag_definitions.has(normalized_tag):
+		return TAG_CATEGORY_UNLABELED
+
+	return normalize_tag_category(String(tag_definitions[normalized_tag]))
+
+
+func set_tag_category(tag: String, category: String) -> void:
+	var normalized_tag := _normalize_single_tag(tag)
+	if normalized_tag == "":
+		return
+
+	var tag_definitions := _get_tag_definitions_dict()
+	tag_definitions[normalized_tag] = normalize_tag_category(category)
+	data["tag_definitions"] = tag_definitions
+	save()
+
+
+func ensure_tag_definition(tag: String, category: String = TAG_CATEGORY_UNLABELED) -> void:
+	var normalized_tag := _normalize_single_tag(tag)
+	if normalized_tag == "":
+		return
+
+	var tag_definitions := _get_tag_definitions_dict()
+	if tag_definitions.has(normalized_tag):
+		return
+
+	tag_definitions[normalized_tag] = normalize_tag_category(category)
+	data["tag_definitions"] = tag_definitions
+
+
 func set_asset_tags(asset_id: String, tags: PackedStringArray) -> void:
 	var tags_dict := _get_asset_tags_dict()
 	var cleaned := _normalize_tags(tags)
@@ -494,13 +558,21 @@ func set_asset_tags(asset_id: String, tags: PackedStringArray) -> void:
 	save()  # IMPORTANT: persist tags immediately
 
 
-func add_asset_tags(asset_id: String, tags_to_add: PackedStringArray) -> void:
+func add_asset_tags(
+	asset_id: String,
+	tags_to_add: PackedStringArray,
+	category: String = TAG_CATEGORY_UNLABELED
+) -> void:
 	var existing := get_asset_tags(asset_id)
 	var merged: Array = existing.duplicate()
+	var normalized_category := normalize_tag_category(category)
 
 	for t in tags_to_add:
 		var norm := _normalize_single_tag(t)
-		if norm != "" and not merged.has(norm):
+		if norm == "":
+			continue
+		ensure_tag_definition(norm, normalized_category)
+		if not merged.has(norm):
 			merged.append(norm)
 
 	set_asset_tags(asset_id, PackedStringArray(merged))

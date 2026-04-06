@@ -34,6 +34,7 @@ const ALL_SPRITES_FILTER := "All sprites"
 const SPRITE_ICON_SIZE_MIN := 32
 const SPRITE_ICON_SIZE_MAX := 352
 const SPRITE_ICON_SIZE_STEP := 16
+const TAG_SWATCH_SIZE := 14
 
 # Editor-state file (lives alongside the .aam in the project dir)
 const EDITOR_STATE_FILE := ".aam_editor.json"
@@ -159,6 +160,7 @@ var preview_controller: PreviewController = null
 
 @onready var win_add_tag: Window          = %Win_AddTag
 @onready var edit_tag_name: LineEdit      = %LineEdit_TagName
+@onready var option_tag_category: OptionButton = %OptionButton_TagCategory
 @onready var popup_tag_suggestions: PopupMenu = %TagSuggestionsPopup
 @onready var lbl_tag_exists: Label        = %Label_TagExists
 @onready var btn_tag_submit: Button       = %Btn_TagSubmit
@@ -169,6 +171,7 @@ var _pending_delete_sprite_asset_ids: PackedStringArray = PackedStringArray()
 var _base_workspace_theme: Theme
 var _scaled_workspace_theme: Theme
 var _modal_windows: Array[Window] = []
+var _tag_color_icon_cache: Dictionary = {}
 
 func _ready() -> void:
 	# Let the root fill the window, but DO NOT touch child mins or splits
@@ -196,6 +199,7 @@ func _ready() -> void:
 	_setup_sound_list()
 	_setup_sprite_asset_context_menu()
 	_setup_selected_tag_filter_ui()
+	_setup_tag_category_dropdown()
 
 	_refresh_sprite_list()
 	_refresh_sound_list()
@@ -782,6 +786,114 @@ func _set_asset_tab_face_depth(tab_panel: PanelContainer, max_depth_x: float, ma
 	tab_panel.offset_bottom = -(max_depth_y + face_depth_y)
 
 # TAGS
+func _get_tag_category_items() -> Array[Dictionary]:
+	return [
+		{
+			"id": ProjectModel.TAG_CATEGORY_UNLABELED,
+			"label": "Unlabeled",
+			"color": Color.WHITE,
+		},
+		{
+			"id": ProjectModel.TAG_CATEGORY_CHARACTERS,
+			"label": "Characters",
+			"color": Color(0.38, 0.79, 0.31, 1.0),
+		},
+		{
+			"id": ProjectModel.TAG_CATEGORY_WALLS,
+			"label": "Walls",
+			"color": Color(0.83, 0.22, 0.22, 1.0),
+		},
+		{
+			"id": ProjectModel.TAG_CATEGORY_DECORATIONS,
+			"label": "Decorations",
+			"color": Color(0.23, 0.48, 0.94, 1.0),
+		},
+		{
+			"id": ProjectModel.TAG_CATEGORY_UI,
+			"label": "UI",
+			"color": Color(0.63, 0.34, 0.92, 1.0),
+		},
+		{
+			"id": ProjectModel.TAG_CATEGORY_BUILDINGS,
+			"label": "Buildings",
+			"color": Color(0.96, 0.81, 0.23, 1.0),
+		},
+	]
+
+
+func _get_tag_category_color(category: String) -> Color:
+	var normalized := ProjectModel.normalize_tag_category(category)
+	for item in _get_tag_category_items():
+		if String(item["id"]) == normalized:
+			var item_color: Color = item["color"]
+			return item_color
+	return Color.WHITE
+
+
+func _get_tag_category_label(category: String) -> String:
+	var normalized := ProjectModel.normalize_tag_category(category)
+	for item in _get_tag_category_items():
+		if String(item["id"]) == normalized:
+			return String(item["label"])
+	return "Unlabeled"
+
+
+func _make_tag_color_icon(color: Color) -> Texture2D:
+	var cache_key := "%0.3f_%0.3f_%0.3f_%0.3f" % [color.r, color.g, color.b, color.a]
+	if _tag_color_icon_cache.has(cache_key):
+		return _tag_color_icon_cache[cache_key]
+
+	var image := Image.create(TAG_SWATCH_SIZE, TAG_SWATCH_SIZE, false, Image.FORMAT_RGBA8)
+	image.fill(color)
+	var texture := ImageTexture.create_from_image(image)
+	_tag_color_icon_cache[cache_key] = texture
+	return texture
+
+
+func _get_tag_chip_text_color(background: Color) -> Color:
+	var luminance := (background.r * 0.299) + (background.g * 0.587) + (background.b * 0.114)
+	if luminance > 0.62:
+		return Color(0.1, 0.1, 0.1, 1.0)
+	return Color.WHITE
+
+
+func _setup_tag_category_dropdown() -> void:
+	if option_tag_category == null:
+		return
+
+	option_tag_category.clear()
+	for item in _get_tag_category_items():
+		var label := String(item["label"])
+		var category_id := String(item["id"])
+		var item_color: Color = item["color"]
+		var icon := _make_tag_color_icon(item_color)
+		option_tag_category.add_icon_item(icon, label)
+		var index := option_tag_category.get_item_count() - 1
+		option_tag_category.set_item_metadata(index, category_id)
+
+	_select_tag_category(ProjectModel.TAG_CATEGORY_UNLABELED)
+
+
+func _select_tag_category(category: String) -> void:
+	if option_tag_category == null:
+		return
+
+	var normalized := ProjectModel.normalize_tag_category(category)
+	for index in range(option_tag_category.get_item_count()):
+		if String(option_tag_category.get_item_metadata(index)) == normalized:
+			option_tag_category.select(index)
+			return
+
+	option_tag_category.select(0)
+
+
+func _get_selected_tag_category() -> String:
+	if option_tag_category == null or option_tag_category.selected < 0:
+		return ProjectModel.TAG_CATEGORY_UNLABELED
+
+	return ProjectModel.normalize_tag_category(String(option_tag_category.get_item_metadata(option_tag_category.selected)))
+
+
 func _normalize_tag_input(raw: String) -> String:
 	var t := raw.strip_edges().to_lower()
 	if t == "":
@@ -814,10 +926,14 @@ func _refresh_tag_suggestions_popup(filter_text: String) -> void:
 		var tag := String(tags[i])
 		if normalized_filter != "" and tag.find(normalized_filter) == -1:
 			continue
-		popup_tag_suggestions.add_item(tag, i)
+		var category := ProjectModel.get_tag_category(tag)
+		var display_text := "%s (%s)" % [tag, _get_tag_category_label(category)]
+		popup_tag_suggestions.add_icon_item(_make_tag_color_icon(_get_tag_category_color(category)), display_text, i)
+		var popup_index := popup_tag_suggestions.get_item_index(i)
+		popup_tag_suggestions.set_item_metadata(popup_index, tag)
 		match_count += 1
 		if popup_font:
-			max_text_width = maxf(max_text_width, popup_font.get_string_size(tag, HORIZONTAL_ALIGNMENT_LEFT, -1, popup_font_size).x)
+			max_text_width = maxf(max_text_width, popup_font.get_string_size(display_text, HORIZONTAL_ALIGNMENT_LEFT, -1, popup_font_size).x)
 
 	if match_count == 0 or normalized_filter == "":
 		popup_tag_suggestions.hide()
@@ -841,10 +957,10 @@ func _on_tag_suggestion_id_pressed(id: int) -> void:
 	if item_index < 0:
 		return
 
-	var tag_text := popup_tag_suggestions.get_item_text(item_index)
-	edit_tag_name.text = tag_text
-	edit_tag_name.caret_column = tag_text.length()
-	_update_tag_name_feedback(tag_text)
+	var clean_tag_text := String(popup_tag_suggestions.get_item_metadata(item_index))
+	edit_tag_name.text = clean_tag_text
+	edit_tag_name.caret_column = clean_tag_text.length()
+	_update_tag_name_feedback(clean_tag_text)
 	popup_tag_suggestions.hide()
 	edit_tag_name.grab_focus()
 
@@ -871,7 +987,9 @@ func _refresh_sprite_tag_filter_options() -> void:
 
 	var tags := ProjectModel.get_all_tags()
 	for t in tags:
-		filter_sprites.add_item(t)
+		var tag_name := String(t)
+		var category := ProjectModel.get_tag_category(tag_name)
+		filter_sprites.add_icon_item(_make_tag_color_icon(_get_tag_category_color(category)), tag_name)
 	active_sprite_tag_filters = _sanitize_sprite_tag_filters(active_sprite_tag_filters)
 	if active_sprite_tag_filters.has(ALL_SPRITES_FILTER):
 		filter_sprites.select(0)
@@ -1209,6 +1327,7 @@ func _open_add_tag_window(asset_ids: PackedStringArray) -> void:
 
 	_pending_tag_asset_ids = asset_ids
 	edit_tag_name.text = ""
+	_select_tag_category(ProjectModel.TAG_CATEGORY_UNLABELED)
 	_update_tag_name_feedback("")
 	if popup_tag_suggestions:
 		popup_tag_suggestions.hide()
@@ -1243,6 +1362,7 @@ func _update_tag_name_feedback(raw: String) -> void:
 		lbl_tag_exists.text = "Tag already exists"
 		lbl_tag_exists.show()
 		edit_tag_name.add_theme_color_override("font_color", Color.RED)
+		_select_tag_category(ProjectModel.get_tag_category(norm))
 	else:
 		lbl_tag_exists.hide()
 		edit_tag_name.remove_theme_color_override("font_color")
@@ -1259,9 +1379,12 @@ func _on_Btn_TagSubmit_pressed() -> void:
 		return
 
 	var tag_arr := PackedStringArray([norm])
+	var selected_category := _get_selected_tag_category()
+	if ProjectModel.get_all_tags().has(norm):
+		selected_category = ProjectModel.get_tag_category(norm)
 
 	for asset_id in _pending_tag_asset_ids:
-		ProjectModel.add_asset_tags(asset_id, tag_arr)
+		ProjectModel.add_asset_tags(asset_id, tag_arr, selected_category)
 
 	_refresh_sprite_tag_filter_options()
 	_refresh_sprite_list()
@@ -1303,8 +1426,11 @@ func _build_selected_tag_chip(tag: String) -> Control:
 	chip_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	chip_panel.mouse_filter = Control.MOUSE_FILTER_PASS
 
+	var tag_color := _get_tag_category_color(ProjectModel.get_tag_category(tag))
+	var text_color := _get_tag_chip_text_color(tag_color)
+
 	var chip_style := StyleBoxFlat.new()
-	chip_style.bg_color = UiTokens.COLOR_ACCENT_PRIMARY
+	chip_style.bg_color = tag_color
 	chip_style.border_color = UiTokens.COLOR_BORDER
 	chip_style.set_border_width_all(1)
 	chip_style.corner_radius_top_left = 7
@@ -1329,7 +1455,7 @@ func _build_selected_tag_chip(tag: String) -> Control:
 	var tag_label := Label.new()
 	tag_label.text = tag
 	tag_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	tag_label.add_theme_color_override("font_color", UiTokens.COLOR_SURFACE)
+	tag_label.add_theme_color_override("font_color", text_color)
 
 	var remove_button := Button.new()
 	remove_button.text = "X"
@@ -1337,9 +1463,9 @@ func _build_selected_tag_chip(tag: String) -> Control:
 	remove_button.tooltip_text = "Remove %s filter" % tag
 	remove_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	remove_button.focus_mode = Control.FOCUS_NONE
-	remove_button.add_theme_color_override("font_color", UiTokens.COLOR_SURFACE)
-	remove_button.add_theme_color_override("font_hover_color", UiTokens.COLOR_SURFACE.lightened(0.18))
-	remove_button.add_theme_color_override("font_pressed_color", UiTokens.COLOR_SURFACE.darkened(0.12))
+	remove_button.add_theme_color_override("font_color", text_color)
+	remove_button.add_theme_color_override("font_hover_color", text_color.lightened(0.12))
+	remove_button.add_theme_color_override("font_pressed_color", text_color.darkened(0.12))
 	remove_button.pressed.connect(func() -> void:
 		_remove_selected_sprite_tag_filter(tag)
 	)
@@ -1386,6 +1512,8 @@ func _close_add_tag_window() -> void:
 	if edit_tag_name:
 		edit_tag_name.text = ""
 		_update_tag_name_feedback("")
+	if option_tag_category:
+		_select_tag_category(ProjectModel.TAG_CATEGORY_UNLABELED)
 	if popup_tag_suggestions:
 		popup_tag_suggestions.hide()
 	if win_add_tag:

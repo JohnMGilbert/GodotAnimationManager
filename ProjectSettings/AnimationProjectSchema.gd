@@ -17,7 +17,8 @@ static func create_empty_project(project_name: String, created_at: String = "") 
 			"audio": []
 		},
 		"export": {},
-		"asset_tags": {}
+		"asset_tags": {},
+		"tag_definitions": {}
 	}
 
 
@@ -64,6 +65,10 @@ static func normalize_project_data(raw: Variant) -> Dictionary:
 	if tags_val is Dictionary:
 		normalized["asset_tags"] = _normalize_tag_map(tags_val)
 
+	var tag_definitions_val: Variant = source.get("tag_definitions", {})
+	if tag_definitions_val is Dictionary:
+		normalized["tag_definitions"] = _normalize_tag_definitions(tag_definitions_val)
+
 	return normalized
 
 
@@ -91,4 +96,15 @@ static func _normalize_tag_map(raw: Dictionary) -> Dictionary:
 		if not (asset_id is String):
 			continue
 		normalized[String(asset_id)] = _normalize_string_array(raw[asset_id])
+	return normalized
+
+
+static func _normalize_tag_definitions(raw: Dictionary) -> Dictionary:
+	var normalized: Dictionary = {}
+	for tag_name in raw.keys():
+		if not (tag_name is String):
+			continue
+		var value: Variant = raw[tag_name]
+		if value is String:
+			normalized[String(tag_name)] = String(value).strip_edges().to_lower()
 	return normalized
