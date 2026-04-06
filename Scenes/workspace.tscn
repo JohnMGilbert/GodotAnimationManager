@@ -1,4 +1,4 @@
-[gd_scene load_steps=29 format=3 uid="uid://bqa0mw31xhwuj"]
+[gd_scene load_steps=31 format=3 uid="uid://bqa0mw31xhwuj"]
 
 [ext_resource type="Script" path="res://Scenes/workspace.gd" id="1_myusm"]
 [ext_resource type="Texture2D" uid="uid://c8y0qcbbgem6u" path="res://Assets/settings.png" id="2_5myuk"]
@@ -24,7 +24,7 @@
 [ext_resource type="PackedScene" uid="uid://ddum0qkw4vig0" path="res://settings_window.tscn" id="17_sswpc"]
 [ext_resource type="Texture2D" uid="uid://c3i60hovrdah6" path="res://Assets/speaker-filled-audio-tool.png" id="18_srjvv"]
 [ext_resource type="FontFile" uid="uid://cr84p7hiulgxe" path="res://Assets/game_boy_1989.ttf" id="22_oqp5p"]
-[ext_resource type="Script" path="res://Scenes/SpritesheetDialog.gd" id="25_4ihhd"]
+[ext_resource type="PackedScene" uid="uid://nwx7sk7cfh5l" path="res://spritesheet_dialog.tscn" id="25_r61ma"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f0813"]
 bg_color = Color(0.768627, 0.745098, 0.733333, 1)
@@ -59,6 +59,30 @@ corner_radius_bottom_left = 12
 shadow_size = 2
 shadow_offset = Vector2(2, 2)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sprite_list_panel"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.152941, 0.160784, 0.160784, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_myt6v"]
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
+border_color = Color(0, 0, 0, 1)
+expand_margin_left = 10.0
+expand_margin_top = 10.0
+expand_margin_right = 10.0
+expand_margin_bottom = 10.0
+
 [node name="Workspace" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -72,7 +96,6 @@ theme = ExtResource("2_o2a2a")
 script = ExtResource("1_myusm")
 asset_tab_width = 90.0
 asset_tab_height = 180.0
-sprite_icon_size = 48
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -807,11 +830,32 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "+"
 
+[node name="SelectedTagsPanel" type="PanelContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MarginContainer" type="MarginContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites/SelectedTagsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="SelectedTagsFlow" type="FlowContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites/SelectedTagsPanel/MarginContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
 [node name="List_Sprites" type="ItemList" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_sprite_list_panel")
 allow_reselect = true
 max_columns = 0
 same_column_width = true
@@ -832,6 +876,34 @@ theme_override_font_sizes/font_size = 40
 text = "Drag Sprites Here"
 horizontal_alignment = 1
 vertical_alignment = 1
+
+[node name="SpriteSizeControls" type="HBoxContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/List_Sprites"]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -88.0
+offset_top = 8.0
+offset_right = -8.0
+offset_bottom = 36.0
+grow_horizontal = 0
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Btn_SpriteSizeDown" type="Button" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/List_Sprites/SpriteSizeControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 28)
+layout_mode = 2
+tooltip_text = "Smaller Sprites"
+text = "-"
+
+[node name="Btn_SpriteSizeUp" type="Button" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/List_Sprites/SpriteSizeControls"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 28)
+layout_mode = 2
+tooltip_text = "Larger Sprites"
+text = "+"
 
 [node name="MarginContainer2" type="MarginContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab"]
 visible = false
@@ -906,22 +978,85 @@ visible = false
 
 [node name="FD_Import_Sprites" type="FileDialog" parent="."]
 title = "Open File(s)"
-size = Vector2i(312, 159)
+size = Vector2i(312, 185)
 theme = ExtResource("2_o2a2a")
 ok_button_text = "Open"
 file_mode = 1
 filters = PackedStringArray("*.png", "*.jpeg", "*.jpg")
 
 [node name="FD_Import_Sound" type="FileDialog" parent="."]
+size = Vector2i(436, 185)
 theme = ExtResource("2_o2a2a")
+
+[node name="SpriteAssetContextMenu" type="PopupMenu" parent="."]
+unique_name_in_owner = true
+theme = ExtResource("2_o2a2a")
+
+[node name="BuilderContextMenu" type="PopupMenu" parent="."]
+unique_name_in_owner = true
+theme = ExtResource("2_o2a2a")
+
+[node name="DeleteSpriteConfirm" type="Window" parent="."]
+unique_name_in_owner = true
+title = "Delete Sprite"
+position = Vector2i(0, 36)
+size = Vector2i(520, 400)
+visible = false
+min_size = Vector2i(420, 170)
+theme = ExtResource("2_o2a2a")
+
+[node name="MarginContainer" type="MarginContainer" parent="DeleteSpriteConfirm"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("2_o2a2a")
+
+[node name="Panel" type="Panel" parent="DeleteSpriteConfirm/MarginContainer"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_myt6v")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="DeleteSpriteConfirm/MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Label_Message" type="Label" parent="DeleteSpriteConfirm/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Delete this sprite asset?
+
+This asset will be removed from the entire project."
+autowrap_mode = 3
+
+[node name="HBoxContainer" type="HBoxContainer" parent="DeleteSpriteConfirm/MarginContainer/VBoxContainer"]
+layout_mode = 2
+alignment = 2
+
+[node name="Btn_DeleteSpriteCancel" type="Button" parent="DeleteSpriteConfirm/MarginContainer/VBoxContainer/HBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cancel"
+
+[node name="Btn_DeleteSpriteConfirm" type="Button" parent="DeleteSpriteConfirm/MarginContainer/VBoxContainer/HBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Delete"
 
 [node name="Win_AddTag" type="Window" parent="."]
 unique_name_in_owner = true
-title = "Add Tag"
+title = "Tag Selected"
 position = Vector2i(0, 36)
-size = Vector2i(160, 150)
+size = Vector2i(400, 200)
 visible = false
 theme = ExtResource("2_o2a2a")
+
+[node name="Panel" type="Panel" parent="Win_AddTag"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_myt6v")
 
 [node name="MarginContainer" type="MarginContainer" parent="Win_AddTag"]
 anchors_preset = 15
@@ -940,13 +1075,9 @@ size_flags_vertical = 3
 
 [node name="Label" type="Label" parent="Win_AddTag/MarginContainer/VBoxContainer"]
 layout_mode = 2
-text = "Tag Name"
+text = "Tag:"
 
 [node name="LineEdit_TagName" type="LineEdit" parent="Win_AddTag/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Option_ExistingTags" type="OptionButton" parent="Win_AddTag/MarginContainer/VBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
 
@@ -968,94 +1099,13 @@ text = "Cancel"
 [node name="Btn_TagSubmit" type="Button" parent="Win_AddTag/MarginContainer/VBoxContainer/HBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Add Tag"
+text = "OK"
 
-[node name="SpritesheetDialog" type="Window" parent="."]
+[node name="TagSuggestionsPopup" type="PopupMenu" parent="Win_AddTag"]
 unique_name_in_owner = true
-title = "Import Sprites"
-size = Vector2i(400, 300)
+size = Vector2i(400, 400)
+theme = ExtResource("2_o2a2a")
+
+[node name="SpritesheetDialog" parent="." instance=ExtResource("25_r61ma")]
+unique_name_in_owner = true
 visible = false
-min_size = Vector2i(400, 300)
-theme = ExtResource("2_o2a2a")
-script = ExtResource("25_4ihhd")
-
-[node name="MarginContainer" type="MarginContainer" parent="SpritesheetDialog"]
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-theme = ExtResource("2_o2a2a")
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
-
-[node name="VBoxContainer" type="VBoxContainer" parent="SpritesheetDialog/MarginContainer"]
-layout_mode = 2
-size_flags_horizontal = 3
-size_flags_vertical = 3
-
-[node name="Label_Info" type="Label" parent="SpritesheetDialog/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="HBoxContainer3" type="HBoxContainer" parent="SpritesheetDialog/MarginContainer/VBoxContainer"]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer3"]
-layout_mode = 2
-text = "Columns:"
-
-[node name="Spin_Cols" type="SpinBox" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer3"]
-unique_name_in_owner = true
-layout_mode = 2
-min_value = 1.0
-value = 1.0
-
-[node name="HBoxContainer" type="HBoxContainer" parent="SpritesheetDialog/MarginContainer/VBoxContainer"]
-layout_mode = 2
-
-[node name="Label" type="Label" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Rows:"
-
-[node name="Spin_Rows" type="SpinBox" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-min_value = 1.0
-value = 1.0
-
-[node name="Check_Split" type="CheckBox" parent="SpritesheetDialog/MarginContainer/VBoxContainer"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Split this image into frames"
-
-[node name="HBoxContainer2" type="HBoxContainer" parent="SpritesheetDialog/MarginContainer/VBoxContainer"]
-layout_mode = 2
-alignment = 2
-
-[node name="Spacer" type="Control" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer2"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Btn_Cancel" type="Button" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Cancel"
-
-[node name="Btn_OK" type="Button" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer2"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Ok"
-
-[node name="HBoxContainer4" type="HBoxContainer" parent="SpritesheetDialog/MarginContainer/VBoxContainer"]
-layout_mode = 2
-
-[node name="Check_TagAll" type="CheckBox" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer4"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Tag all frames?"
-
-[node name="Line_TagAll" type="LineEdit" parent="SpritesheetDialog/MarginContainer/VBoxContainer/HBoxContainer4"]
-unique_name_in_owner = true
-layout_mode = 2

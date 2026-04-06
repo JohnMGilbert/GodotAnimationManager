@@ -5,6 +5,7 @@ const UiTokens = preload("res://ProjectSettings/UiTokens.gd")
 
 signal sequences_changed(sequences: Array)  # Array[Array[String]] of rel paths
 signal zoom_changed(zoom: float)
+signal context_menu_requested(global_position: Vector2i, has_selection: bool)
 
 # --- Config ---
 var _cell_size: int = 64
@@ -33,6 +34,10 @@ var _cell_size: int = 64
 	set(value):
 		_sequence_border_width = maxf(1.0, value)
 		queue_redraw()
+@export var selection_border_color: Color = Color8(255, 165, 0)
+@export_range(1.0, 8.0, 0.5) var selection_border_width: float = 3.0
+@export var active_selection_border_color: Color = Color(0.35, 0.75, 1.0, 1.0)
+@export_range(1.0, 8.0, 0.5) var active_selection_border_width: float = 2.0
 @export_range(0.5, 4.0, 0.05) var zoom_step: float = 0.15
 @export_range(0.25, 4.0, 0.05) var min_zoom: float = 0.5
 @export_range(1.0, 8.0, 0.05) var max_zoom: float = 3.0
@@ -59,6 +64,16 @@ var _dragging: bool = false
 var _drag_origin_cell: Vector2i = Vector2i(-1, -1)
 var _drag_current_cell: Vector2i = Vector2i(-1, -1)
 var _drag_rel: String = ""
+var _drag_selected_group: bool = false
+var _drag_group_sprites: Dictionary = {}
+var _drag_group_sounds: Dictionary = {}
+
+# --- selection state ---
+var _selected_cells: Dictionary = {}
+var _selection_dragging: bool = false
+var _selection_anchor_cell: Vector2i = Vector2i(-1, -1)
+var _selection_current_cell: Vector2i = Vector2i(-1, -1)
+var _interaction_blocked: bool = false
 
 
 func _ready() -> void:
@@ -193,10 +208,34 @@ func _erase_cell(cell: Vector2i) -> bool:
 
 	return changed
 
+
+func _erase_selected_cells() -> bool:
+	var changed := false
+	var cells_to_clear := _selected_cells.keys()
+
+	for cell_variant in cells_to_clear:
+		var cell := cell_variant as Vector2i
+		if placed.has(cell):
+			placed.erase(cell)
+			changed = true
+		if placed_sounds.has(cell):
+			placed_sounds.erase(cell)
+			changed = true
+
+	if changed:
+		_selected_cells.clear()
+		queue_redraw()
+		_emit_sequences()
+
+	return changed
+
 # ----------------------------------------------------
 # Mouse input (move existing sprites, delete, etc.)
 # ----------------------------------------------------
 func _gui_input(event: InputEvent) -> void:
+	if _interaction_blocked:
+		return
+
 	if event is InputEventMagnifyGesture:
 		var gesture := event as InputEventMagnifyGesture
 		set_zoom(_zoom * gesture.factor)
@@ -205,7 +244,7 @@ func _gui_input(event: InputEvent) -> void:
 
 	if event is InputEventPanGesture:
 		var pan := event as InputEventPanGesture
-		pan_by(Vector2(pan.delta.x, -pan.delta.y) * pan_gesture_speed)
+		pan_by(Vector2(-pan.delta.x, -pan.delta.y) * pan_gesture_speed)
 		accept_event()
 		return
 
@@ -226,24 +265,36 @@ func _gui_input(event: InputEvent) -> void:
 		# --- LEFT BUTTON ---
 		if mb.button_index == MOUSE_BUTTON_LEFT:
 			if mb.pressed:
-				# Erase if eraser mode is on OR Shift is held
-				var erase_click := erase_mode or Input.is_key_pressed(KEY_SHIFT)
-				if erase_click:
-					_erase_cell(cell)
+				if erase_mode:
+					if _selected_cells.has(cell):
+						_erase_selected_cells()
+					else:
+						_erase_cell(cell)
+						_deselect_cell(cell)
+						queue_redraw()
 					return
 
-				# Otherwise, start dragging whatever is in this cell
-				_start_drag(cell)
+				if mb.shift_pressed:
+					_add_selected_cell(cell)
+					return
+
+				if _cell_has_contents(cell):
+					_start_drag(cell)
+				else:
+					_start_selection_drag(cell)
 				return
 			else:
 				# Button released – if we were dragging, finish the move
 				if _dragging:
 					_finish_drag(cell)
 					return
+				if _selection_dragging:
+					_finish_selection_drag(cell)
+					return
 
-		# --- RIGHT BUTTON: always erase entire cell (sprite + sounds) ---
+		# --- RIGHT BUTTON: open workspace context menu ---
 		if mb.button_index == MOUSE_BUTTON_RIGHT and mb.pressed:
-			_erase_cell(cell)
+			context_menu_requested.emit(Vector2i(mb.global_position), has_selection())
 			return
 
 	elif event is InputEventMouseMotion:
@@ -254,6 +305,60 @@ func _gui_input(event: InputEvent) -> void:
 				_drag_current_cell = cell
 				_hover_cell = cell
 				queue_redraw()
+		elif _selection_dragging:
+			var selection_cell := _to_cell(mm.position)
+			if selection_cell != _selection_current_cell:
+				_selection_current_cell = selection_cell
+				_set_selection_from_rect(_selection_anchor_cell, _selection_current_cell)
+
+
+func _cell_has_contents(cell: Vector2i) -> bool:
+	return placed.has(cell) or placed_sounds.has(cell)
+
+
+func _start_selection_drag(cell: Vector2i) -> void:
+	_selection_dragging = true
+	_selection_anchor_cell = cell
+	_selection_current_cell = cell
+	_set_selection_from_rect(cell, cell)
+
+
+func _finish_selection_drag(cell: Vector2i) -> void:
+	if not _selection_dragging:
+		return
+
+	_selection_current_cell = cell
+	_set_selection_from_rect(_selection_anchor_cell, _selection_current_cell)
+	_selection_dragging = false
+	_selection_anchor_cell = Vector2i(-1, -1)
+	_selection_current_cell = Vector2i(-1, -1)
+
+
+func _set_selection_from_rect(from_cell: Vector2i, to_cell: Vector2i) -> void:
+	_selected_cells.clear()
+	var min_x := mini(from_cell.x, to_cell.x)
+	var max_x := maxi(from_cell.x, to_cell.x)
+	var min_y := mini(from_cell.y, to_cell.y)
+	var max_y := maxi(from_cell.y, to_cell.y)
+
+	for x in range(min_x, max_x + 1):
+		for y in range(min_y, max_y + 1):
+			var cell := Vector2i(x, y)
+			if _cell_has_contents(cell):
+				_selected_cells[cell] = true
+
+	queue_redraw()
+
+
+func _add_selected_cell(cell: Vector2i) -> void:
+	if _cell_has_contents(cell):
+		_selected_cells[cell] = true
+	queue_redraw()
+
+
+func _deselect_cell(cell: Vector2i) -> void:
+	if _selected_cells.has(cell):
+		_selected_cells.erase(cell)
 
 func _start_drag(cell: Vector2i) -> void:
 	# Only start dragging if there is something in this cell:
@@ -261,16 +366,31 @@ func _start_drag(cell: Vector2i) -> void:
 	if not placed.has(cell) and not placed_sounds.has(cell):
 		return
 
+	_drag_selected_group = _selected_cells.has(cell)
 	_dragging = true
 	_drag_origin_cell = cell
 	_drag_current_cell = cell
 	_drag_rel = placed.get(cell, "")  # may be "" if only sounds
 	_hover_cell = cell
+	_drag_group_sprites.clear()
+	_drag_group_sounds.clear()
+
+	if _drag_selected_group:
+		for selected_cell_variant in _selected_cells.keys():
+			var selected_cell := selected_cell_variant as Vector2i
+			if placed.has(selected_cell):
+				_drag_group_sprites[selected_cell] = String(placed[selected_cell])
+			if placed_sounds.has(selected_cell):
+				_drag_group_sounds[selected_cell] = (placed_sounds[selected_cell] as Array).duplicate()
 
 	queue_redraw()
 
 func _finish_drag(target_cell: Vector2i) -> void:
 	if not _dragging:
+		return
+
+	if _drag_selected_group:
+		_finish_group_drag(target_cell)
 		return
 
 	_dragging = false
@@ -303,6 +423,53 @@ func _finish_drag(target_cell: Vector2i) -> void:
 	_drag_origin_cell = Vector2i(-1, -1)
 	_drag_current_cell = Vector2i(-1, -1)
 	_drag_rel = ""
+	_drag_selected_group = false
+	_drag_group_sprites.clear()
+	_drag_group_sounds.clear()
+	_hover_cell = Vector2i(-1, -1)
+
+	queue_redraw()
+	_emit_sequences()
+
+
+func _finish_group_drag(target_cell: Vector2i) -> void:
+	var delta := target_cell - _drag_origin_cell
+	var next_selection: Dictionary = {}
+
+	for selected_cell_variant in _selected_cells.keys():
+		var selected_cell := selected_cell_variant as Vector2i
+		placed.erase(selected_cell)
+		placed_sounds.erase(selected_cell)
+
+	for source_cell_variant in _drag_group_sprites.keys():
+		var source_cell := source_cell_variant as Vector2i
+		var destination_cell := source_cell + delta
+		placed[destination_cell] = String(_drag_group_sprites[source_cell])
+		next_selection[destination_cell] = true
+
+	for source_cell_variant in _drag_group_sounds.keys():
+		var source_cell := source_cell_variant as Vector2i
+		var destination_cell := source_cell + delta
+		var moved_sounds := (_drag_group_sounds[source_cell] as Array).duplicate()
+		var dest_sounds: Array = []
+		if placed_sounds.has(destination_cell):
+			dest_sounds = placed_sounds[destination_cell]
+		for rel in moved_sounds:
+			var rel_str := String(rel)
+			if not dest_sounds.has(rel_str):
+				dest_sounds.append(rel_str)
+		if not dest_sounds.is_empty():
+			placed_sounds[destination_cell] = dest_sounds
+		next_selection[destination_cell] = true
+
+	_selected_cells = next_selection
+	_dragging = false
+	_drag_selected_group = false
+	_drag_origin_cell = Vector2i(-1, -1)
+	_drag_current_cell = Vector2i(-1, -1)
+	_drag_rel = ""
+	_drag_group_sprites.clear()
+	_drag_group_sounds.clear()
 	_hover_cell = Vector2i(-1, -1)
 
 	queue_redraw()
@@ -376,9 +543,12 @@ func _draw() -> void:
 		draw_line(Vector2(0.0, yi), Vector2(w, yi), col2, 1.0)
 
 	if _hover_cell.x >= 0:
-		var hr: Rect2 = _cell_rect(_hover_cell)
-		if hr.intersects(Rect2(Vector2.ZERO, size)):
-			draw_rect(hr, drop_highlight, true)
+		if _dragging and _drag_selected_group and _drag_origin_cell.x >= 0:
+			_draw_group_drop_highlight()
+		else:
+			var hr: Rect2 = _cell_rect(_hover_cell)
+			if hr.intersects(Rect2(Vector2.ZERO, size)):
+				draw_rect(hr, drop_highlight, true)
 
 	var sequence_cells := {}
 	for entry in _get_sequence_entries():
@@ -437,6 +607,65 @@ func _draw() -> void:
 
 			draw_texture_rect(sound_icon, Rect2(dst_pos, icon_size), false)
 
+	_draw_selection_outline()
+	_draw_active_selection_box()
+
+
+func _draw_selection_outline() -> void:
+	var viewport_rect := Rect2(Vector2.ZERO, size)
+	for selected_cell in _selected_cells.keys():
+		var cell: Vector2i = selected_cell as Vector2i
+		var rect := _cell_rect(cell)
+		if not rect.intersects(viewport_rect):
+			continue
+
+		var top_neighbor := Vector2i(cell.x, cell.y - 1)
+		var right_neighbor := Vector2i(cell.x + 1, cell.y)
+		var bottom_neighbor := Vector2i(cell.x, cell.y + 1)
+		var left_neighbor := Vector2i(cell.x - 1, cell.y)
+
+		if not _selected_cells.has(top_neighbor):
+			draw_line(rect.position, rect.position + Vector2(rect.size.x, 0.0), selection_border_color, selection_border_width)
+		if not _selected_cells.has(right_neighbor):
+			draw_line(
+				rect.position + Vector2(rect.size.x, 0.0),
+				rect.position + rect.size,
+				selection_border_color,
+				selection_border_width
+			)
+		if not _selected_cells.has(bottom_neighbor):
+			draw_line(
+				rect.position + Vector2(0.0, rect.size.y),
+				rect.position + rect.size,
+				selection_border_color,
+				selection_border_width
+			)
+		if not _selected_cells.has(left_neighbor):
+			draw_line(rect.position, rect.position + Vector2(0.0, rect.size.y), selection_border_color, selection_border_width)
+
+
+func _draw_active_selection_box() -> void:
+	if not _selection_dragging:
+		return
+
+	var selection_rect := _get_selection_drag_rect()
+	var viewport_rect := Rect2(Vector2.ZERO, size)
+	if not selection_rect.intersects(viewport_rect):
+		return
+
+	draw_rect(selection_rect, active_selection_border_color, false, active_selection_border_width)
+
+
+func _draw_group_drop_highlight() -> void:
+	var viewport_rect := Rect2(Vector2.ZERO, size)
+	var delta := _hover_cell - _drag_origin_cell
+	for selected_cell_variant in _selected_cells.keys():
+		var selected_cell := selected_cell_variant as Vector2i
+		var target_cell := selected_cell + delta
+		var rect := _cell_rect(target_cell)
+		if rect.intersects(viewport_rect):
+			draw_rect(rect, drop_highlight, true)
+
 func _get_texture(abs_path: String) -> Texture2D:
 	if _tex_cache.has(abs_path):
 		return _tex_cache[abs_path] as Texture2D
@@ -447,6 +676,20 @@ func _get_texture(abs_path: String) -> Texture2D:
 	var tex: Texture2D = ImageTexture.create_from_image(img)
 	_tex_cache[abs_path] = tex
 	return tex
+
+
+func _get_selection_drag_rect() -> Rect2:
+	if not _selection_dragging:
+		return Rect2()
+
+	var min_x := mini(_selection_anchor_cell.x, _selection_current_cell.x)
+	var max_x := maxi(_selection_anchor_cell.x, _selection_current_cell.x)
+	var min_y := mini(_selection_anchor_cell.y, _selection_current_cell.y)
+	var max_y := maxi(_selection_anchor_cell.y, _selection_current_cell.y)
+
+	var top_left := _cell_rect(Vector2i(min_x, min_y)).position
+	var rect_size := Vector2(float(max_x - min_x + 1) * cell_size, float(max_y - min_y + 1) * cell_size)
+	return Rect2(top_left, rect_size)
 
 
 # ----------------------------------------------------
@@ -462,7 +705,14 @@ func clear_grid() -> void:
 	_drag_origin_cell = Vector2i(-1, -1)
 	_drag_current_cell = Vector2i(-1, -1)
 	_drag_rel = ""
+	_drag_selected_group = false
+	_drag_group_sprites.clear()
+	_drag_group_sounds.clear()
 	_hover_cell = Vector2i(-1, -1)
+	_selected_cells.clear()
+	_selection_dragging = false
+	_selection_anchor_cell = Vector2i(-1, -1)
+	_selection_current_cell = Vector2i(-1, -1)
 
 	queue_redraw()
 	_emit_sequences()
@@ -470,10 +720,35 @@ func clear_grid() -> void:
 	print("[DEBUG][BuilderGrid] clear_grid() finished. placed size now =", placed.size())
 
 
+func set_interaction_blocked(blocked: bool) -> void:
+	if _interaction_blocked == blocked:
+		return
+
+	_interaction_blocked = blocked
+	if blocked:
+		_cancel_transient_interaction()
+
+
+func _cancel_transient_interaction() -> void:
+	_dragging = false
+	_drag_origin_cell = Vector2i(-1, -1)
+	_drag_current_cell = Vector2i(-1, -1)
+	_drag_rel = ""
+	_drag_selected_group = false
+	_drag_group_sprites.clear()
+	_drag_group_sounds.clear()
+	_hover_cell = Vector2i(-1, -1)
+	_selection_dragging = false
+	_selection_anchor_cell = Vector2i(-1, -1)
+	_selection_current_cell = Vector2i(-1, -1)
+	queue_redraw()
+
+
 func load_from_animation_data(anim: Dictionary) -> void:
 	clear_grid()
 
 	if anim.is_empty():
+		_selected_cells.clear()
 		return
 
 	# --- Sprites ---
@@ -552,7 +827,47 @@ func build_animation_data() -> Dictionary:
 		"sound_cells": sound_cells,
 		"sequences": get_row_sequences(),
 	}
-	
+
+func has_selection() -> bool:
+	return not _selected_cells.is_empty()
+
+
+func has_playable_selection() -> bool:
+	return not get_selected_preview_sequence().is_empty()
+
+
+func remove_selected_cells() -> bool:
+	return _erase_selected_cells()
+
+
+func get_selected_preview_sequence() -> Array:
+	var column_best: Dictionary = {}  # x -> { "cell": Vector2i, "rel": String }
+
+	for selected_cell_variant in _selected_cells.keys():
+		var cell := selected_cell_variant as Vector2i
+		if not placed.has(cell):
+			continue
+
+		var rel := String(placed[cell])
+		if not column_best.has(cell.x):
+			column_best[cell.x] = {"cell": cell, "rel": rel}
+			continue
+
+		var current := column_best[cell.x] as Dictionary
+		var current_cell := current["cell"] as Vector2i
+		if cell.y < current_cell.y:
+			column_best[cell.x] = {"cell": cell, "rel": rel}
+
+	var xs: Array = column_best.keys()
+	xs.sort()
+
+	var sequence: Array = []
+	for x in xs:
+		var entry := column_best[x] as Dictionary
+		sequence.append(String(entry["rel"]))
+
+	return sequence
+
 # Returns Array[int]: X positions of frames in the first preview sequence (left-to-right)
 func get_preview_frame_x_positions() -> Array:
 	var xs: Array = []
