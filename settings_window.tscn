@@ -14,6 +14,10 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
+expand_margin_left = 14.0
+expand_margin_top = 20.0
+expand_margin_right = 14.0
+expand_margin_bottom = 14.0
 
 [node name="SettingsWindow" type="Window"]
 title = "Settings"

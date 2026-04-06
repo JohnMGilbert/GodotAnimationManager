@@ -1,8 +1,23 @@
-[gd_scene load_steps=4 format=3 uid="uid://b8bq1ydss6jt5"]
+[gd_scene load_steps=6 format=3 uid="uid://b8bq1ydss6jt5"]
 
 [ext_resource type="Theme" uid="uid://b4eob2ew7phm" path="res://Assets/theme_1.tres" id="1_721xw"]
 [ext_resource type="Script" path="res://Scenes/widgets/SpritesheetPreview.gd" id="2_aj4a3"]
 [ext_resource type="Script" path="res://Scenes/SpritesheetDialogContent.gd" id="2_ipa21"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_5k24n"]
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_lkq3t"]
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0, 0, 0, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
 
 [node name="SpriteSheetDialogueMarginContainer" type="MarginContainer"]
 anchors_preset = 15
@@ -11,14 +26,12 @@ anchor_bottom = 1.0
 offset_right = -1484.0
 offset_bottom = -796.0
 theme = ExtResource("1_721xw")
-theme_override_constants/margin_left = 20
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 20
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 0
 script = ExtResource("2_ipa21")
 
 [node name="Panel" type="Panel" parent="."]
 layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_5k24n")
 
 [node name="HBoxContainer_Main" type="HBoxContainer" parent="Panel"]
 layout_mode = 2
@@ -42,7 +55,13 @@ temp
 temo"
 autowrap_mode = 3
 
-[node name="Btn_AutoDetect" type="Button" parent="Panel/HBoxContainer_Main/VBoxContainer"]
+[node name="HBoxContainer5" type="HBoxContainer" parent="Panel/HBoxContainer_Main/VBoxContainer"]
+layout_mode = 2
+
+[node name="Control" type="Control" parent="Panel/HBoxContainer_Main/VBoxContainer/HBoxContainer5"]
+layout_mode = 2
+
+[node name="Btn_AutoDetect" type="Button" parent="Panel/HBoxContainer_Main/VBoxContainer/HBoxContainer5"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "Auto Detect Frames"
@@ -75,7 +94,7 @@ layout_mode = 2
 [node name="Label" type="Label" parent="Panel/HBoxContainer_Main/VBoxContainer/HBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "Rows:"
+text = "Rows:      "
 
 [node name="Spin_Rows" type="SpinBox" parent="Panel/HBoxContainer_Main/VBoxContainer/HBoxContainer"]
 unique_name_in_owner = true
@@ -124,6 +143,9 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Ok"
 
+[node name="Control" type="Control" parent="Panel/HBoxContainer_Main"]
+layout_mode = 2
+
 [node name="VBoxContainer_Preview" type="VBoxContainer" parent="Panel/HBoxContainer_Main"]
 layout_mode = 2
 size_flags_horizontal = 3
@@ -137,6 +159,7 @@ text = "Preview Window"
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_lkq3t")
 
 [node name="SpritesheetPreview" type="Control" parent="Panel/HBoxContainer_Main/VBoxContainer_Preview/PreviewFrame"]
 unique_name_in_owner = true

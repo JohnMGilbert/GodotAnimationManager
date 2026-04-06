@@ -2,6 +2,7 @@ extends Control
 const PreviewControllerScript = preload("res://Scenes/PreviewController.gd")
 const WorkspaceTheme = preload("res://Assets/theme_1.tres")
 const UiThemeScalerScript = preload("res://ProjectSettings/UiThemeScaler.gd")
+const UiTokens = preload("res://ProjectSettings/UiTokens.gd")
 
 # Target proportions
 const MAIN_VS_FRACTION_TOP := 0.70
@@ -25,10 +26,13 @@ const ASSET_TAB_BASE_PLATE := Color(0.278431, 0.0431373, 0.145098, 1)
 const ASSET_TAB_BASE_PLATE_BORDER := Color(0, 0, 0, 0.32)
 const ASSET_TAB_ICON_RAISED := Color(0.152941, 0.160784, 0.160784, 1)
 const ASSET_TAB_ICON_PRESSED := Color(0.152941, 0.160784, 0.160784, 0.70)
+const BUILDER_CONTEXT_PLAY_SELECTION_ID := 1
+const BUILDER_CONTEXT_REMOVE_SELECTION_ID := 2
 const SPRITE_CONTEXT_TAG_SELECTED_ID := 1
 const SPRITE_CONTEXT_DELETE_ID := 2
+const ALL_SPRITES_FILTER := "All sprites"
 const SPRITE_ICON_SIZE_MIN := 32
-const SPRITE_ICON_SIZE_MAX := 192
+const SPRITE_ICON_SIZE_MAX := 352
 const SPRITE_ICON_SIZE_STEP := 16
 
 # Editor-state file (lives alongside the .aam in the project dir)
@@ -86,6 +90,7 @@ var _asset_tab_shadow_style: StyleBoxFlat
 @onready var btn_import_sound: Button    = %Btn_ImportSound
 @onready var fd_import_sound: FileDialog = $FD_Import_Sound
 @onready var drag_indicator_sound_label: Label = %DragIndicatorLabel_Sound
+@onready var builder_context_menu: PopupMenu = %BuilderContextMenu
 
 @onready var builder_view: Node = %BuilderView          # Should be a BuilderGrid
 @onready var preview_view: Control = %PreviewView
@@ -127,12 +132,13 @@ var _asset_tab_shadow_style: StyleBoxFlat
 var preview_fps: float = 8.0
 var export_repo_path: String = ""   # Godot project / destination repo
 
-@export var sprite_icon_size: int = 96   # size of sprite thumbnails in the list
+@export var sprite_icon_size: int = 176   # size of sprite thumbnails in the list
 @export var sprite_label_font_size: int = 14
 @export_range(4, 64, 1) var delete_sprite_name_max_length: int = 24
 
 @onready var btn_eraser: TextureButton = %EraseBtn
 var eraser_active: bool = false
+var _eraser_cursor_texture: Texture2D
 
 @onready var builder_overlay: BuilderOverlay = %BuilderOverlay
 
@@ -148,6 +154,8 @@ var preview_controller: PreviewController = null
 # Sprite tag filter + tag editing
 @onready var filter_sprites: OptionButton = %Filter_Sprites
 @onready var btn_add_tags: Button         = %Btn_AddTags
+@onready var selected_tags_panel: PanelContainer = %SelectedTagsPanel
+@onready var selected_tags_flow: FlowContainer = %SelectedTagsFlow
 
 @onready var win_add_tag: Window          = %Win_AddTag
 @onready var edit_tag_name: LineEdit      = %LineEdit_TagName
@@ -155,11 +163,12 @@ var preview_controller: PreviewController = null
 @onready var lbl_tag_exists: Label        = %Label_TagExists
 @onready var btn_tag_submit: Button       = %Btn_TagSubmit
 @onready var btn_tag_cancel: Button       = %Btn_TagCancel
-var current_sprite_tag_filter: String = ""      # "" = no filter / All
+var active_sprite_tag_filters: PackedStringArray = PackedStringArray()
 var _pending_tag_asset_ids: PackedStringArray = PackedStringArray()
 var _pending_delete_sprite_asset_ids: PackedStringArray = PackedStringArray()
 var _base_workspace_theme: Theme
 var _scaled_workspace_theme: Theme
+var _modal_windows: Array[Window] = []
 
 func _ready() -> void:
 	# Let the root fill the window, but DO NOT touch child mins or splits
@@ -186,6 +195,7 @@ func _ready() -> void:
 	_setup_sprite_list()
 	_setup_sound_list()
 	_setup_sprite_asset_context_menu()
+	_setup_selected_tag_filter_ui()
 
 	_refresh_sprite_list()
 	_refresh_sound_list()
@@ -234,6 +244,7 @@ func _ready() -> void:
 		preview_controller = PreviewControllerScript.new()
 		preview_controller.setup(preview_view, preview_sprite, preview_audio, builder_view as BuilderGrid)
 		builder_view.sequences_changed.connect(_on_builder_sequences_changed)
+		builder_view.context_menu_requested.connect(_on_builder_context_menu_requested)
 		_on_builder_sequences_changed(builder_view.get_row_sequences())
 
 	if btn_builder_settings:
@@ -262,10 +273,16 @@ func _ready() -> void:
 		btn_eraser.pressed.connect(_on_eraser_pressed)
 		
 	if popup_tag_suggestions:
+		popup_tag_suggestions.popup_window = false
+		popup_tag_suggestions.unfocusable = true
+		popup_tag_suggestions.exclusive = false
 		popup_tag_suggestions.id_pressed.connect(_on_tag_suggestion_id_pressed)
 
 	if sprite_asset_context_menu:
 		sprite_asset_context_menu.id_pressed.connect(_on_sprite_asset_context_menu_id_pressed)
+
+	if builder_context_menu:
+		builder_context_menu.id_pressed.connect(_on_builder_context_menu_id_pressed)
 
 	if btn_delete_sprite_cancel:
 		btn_delete_sprite_cancel.pressed.connect(_on_delete_sprite_cancel_pressed)
@@ -275,6 +292,9 @@ func _ready() -> void:
 
 	if win_delete_sprite_confirm:
 		win_delete_sprite_confirm.close_requested.connect(_on_delete_sprite_cancel_pressed)
+
+	_setup_modal_windows()
+	_refresh_workspace_modal_state()
 	# Load editor state (animations + settings) from the editor-state file
 	_load_editor_state()
 	call_deferred("_apply_workspace_layout")
@@ -291,6 +311,44 @@ func _ready() -> void:
 
 func _on_workspace_resized() -> void:
 	call_deferred("_apply_workspace_layout")
+
+
+func _setup_modal_windows() -> void:
+	_modal_windows.clear()
+
+	_register_modal_window(settings_window)
+	_register_modal_window(win_add_tag)
+	_register_modal_window(win_delete_sprite_confirm)
+	_register_modal_window(dlg_sheet)
+	_register_modal_window(fd_import_sprites)
+	_register_modal_window(fd_import_sound)
+
+	if builder_overlay and builder_overlay.dlg_save_anim:
+		_register_modal_window(builder_overlay.dlg_save_anim)
+
+
+func _register_modal_window(window: Window) -> void:
+	if window == null:
+		return
+	if _modal_windows.has(window):
+		return
+
+	window.exclusive = true
+	window.transient = true
+	window.visibility_changed.connect(_refresh_workspace_modal_state)
+	_modal_windows.append(window)
+
+
+func _refresh_workspace_modal_state() -> void:
+	var blocked := false
+	for window in _modal_windows:
+		if window and window.visible:
+			blocked = true
+			break
+
+	var grid := builder_view as BuilderGrid
+	if grid:
+		grid.set_interaction_blocked(blocked)
 
 
 func _setup_inspector_dropdowns() -> void:
@@ -455,10 +513,37 @@ func _on_builder_settings_pressed() -> void:
 
 func _on_eraser_pressed() -> void:
 	eraser_active = btn_eraser.button_pressed
+	_update_eraser_cursor()
 
 	var grid := builder_view as BuilderGrid
 	if grid:
 		grid.set_erase_mode(eraser_active)
+
+func _update_eraser_cursor() -> void:
+	if eraser_active:
+		var cursor_texture := _get_eraser_cursor_texture()
+		if cursor_texture:
+			Input.set_custom_mouse_cursor(cursor_texture, Input.CURSOR_ARROW, Vector2(7, 7))
+			return
+	Input.set_custom_mouse_cursor(null, Input.CURSOR_ARROW)
+
+func _get_eraser_cursor_texture() -> Texture2D:
+	if _eraser_cursor_texture:
+		return _eraser_cursor_texture
+	if not btn_eraser:
+		return null
+
+	var source_texture := btn_eraser.texture_hover if btn_eraser.texture_hover else btn_eraser.texture_normal
+	if not source_texture:
+		return null
+
+	var image := source_texture.get_image()
+	if image.is_empty():
+		return null
+
+	image.resize(15, 15, Image.INTERPOLATE_LANCZOS)
+	_eraser_cursor_texture = ImageTexture.create_from_image(image)
+	return _eraser_cursor_texture
 
 func _on_preview_playpause_pressed() -> void:
 	if preview_controller:
@@ -549,6 +634,7 @@ func _on_spritesheet_decided(sheet_path: String, split: bool, cols: int, rows: i
 		if err2 != OK:
 			_notify("Image import failed (code %d)" % err2)
 
+	_refresh_sprite_tag_filter_options()
 	_refresh_sprite_list()
 
 func _connect_asset_tabs() -> void:
@@ -780,38 +866,46 @@ func _refresh_sprite_tag_filter_options() -> void:
 	if filter_sprites == null:
 		return
 
-	var prev := current_sprite_tag_filter
-
 	filter_sprites.clear()
-	filter_sprites.add_item("All sprites")  # index 0
+	filter_sprites.add_item(ALL_SPRITES_FILTER)  # index 0
 
 	var tags := ProjectModel.get_all_tags()
 	for t in tags:
 		filter_sprites.add_item(t)
-
-	# try to preserve selection if possible
-	var selected_index := 0
-	if prev != "":
-		for i in range(1, filter_sprites.item_count):
-			if filter_sprites.get_item_text(i) == prev:
-				selected_index = i
-				break
-
-	filter_sprites.select(selected_index)
-	if selected_index == 0:
-		current_sprite_tag_filter = ""
+	active_sprite_tag_filters = _sanitize_sprite_tag_filters(active_sprite_tag_filters)
+	if active_sprite_tag_filters.has(ALL_SPRITES_FILTER):
+		filter_sprites.select(0)
 	else:
-		current_sprite_tag_filter = filter_sprites.get_item_text(selected_index)
+		filter_sprites.selected = -1
+	_refresh_selected_tag_filters_ui()
 	
 func _on_Filter_Sprites_item_selected(index: int) -> void:
 	if filter_sprites == null:
 		return
 
 	if index == 0:
-		current_sprite_tag_filter = ""
+		if active_sprite_tag_filters.has(ALL_SPRITES_FILTER):
+			_remove_selected_sprite_tag_filter(ALL_SPRITES_FILTER)
+			return
+		else:
+			var updated_all := active_sprite_tag_filters.duplicate()
+			updated_all.append(ALL_SPRITES_FILTER)
+			active_sprite_tag_filters = _sanitize_sprite_tag_filters(PackedStringArray(updated_all))
 	else:
-		current_sprite_tag_filter = filter_sprites.get_item_text(index)
+		var tag := filter_sprites.get_item_text(index)
+		var updated: Array[String] = []
+		for existing in active_sprite_tag_filters:
+			var existing_tag := String(existing)
+			updated.append(existing_tag)
+		if not active_sprite_tag_filters.has(tag):
+			updated.append(tag)
+		active_sprite_tag_filters = _sanitize_sprite_tag_filters(PackedStringArray(updated))
 
+	if active_sprite_tag_filters.has(ALL_SPRITES_FILTER):
+		filter_sprites.select(0)
+	else:
+		filter_sprites.selected = -1
+	_refresh_selected_tag_filters_ui()
 	_refresh_sprite_list()
 	
 	
@@ -902,6 +996,17 @@ func _setup_sprite_asset_context_menu() -> void:
 	sprite_asset_context_menu.add_item("Delete", SPRITE_CONTEXT_DELETE_ID)
 
 
+func _setup_builder_context_menu(has_playable_selection: bool, has_selection: bool) -> void:
+	if builder_context_menu == null:
+		return
+
+	builder_context_menu.clear()
+	builder_context_menu.add_item("Play Selection", BUILDER_CONTEXT_PLAY_SELECTION_ID)
+	builder_context_menu.set_item_disabled(0, not has_playable_selection)
+	builder_context_menu.add_item("Remove", BUILDER_CONTEXT_REMOVE_SELECTION_ID)
+	builder_context_menu.set_item_disabled(1, not has_selection)
+
+
 func _refresh_sprite_list() -> void:
 	if list_sprites == null:
 		return
@@ -920,10 +1025,14 @@ func _refresh_sprite_list() -> void:
 	for rel in rel_paths:
 		var asset_id := rel   # relative path is the tag key
 
-		# Filter by tag if one is selected
-		if current_sprite_tag_filter != "":
+		if not active_sprite_tag_filters.is_empty() and not active_sprite_tag_filters.has(ALL_SPRITES_FILTER):
 			var tags := ProjectModel.get_asset_tags(asset_id)
-			if not tags.has(current_sprite_tag_filter):
+			var has_matching_tag := false
+			for selected_tag in active_sprite_tag_filters:
+				if tags.has(String(selected_tag)):
+					has_matching_tag = true
+					break
+			if not has_matching_tag:
 				continue
 
 		var abs := ProjectModel.project_dir.path_join(rel)
@@ -969,6 +1078,59 @@ func _on_list_sprites_gui_input(event: InputEvent) -> void:
 	_pending_delete_sprite_asset_ids = selected_asset_ids
 	sprite_asset_context_menu.position = Vector2i(mouse_event.global_position)
 	sprite_asset_context_menu.popup()
+
+
+func _on_builder_context_menu_requested(global_position: Vector2i, has_selection: bool) -> void:
+	var grid := builder_view as BuilderGrid
+	var has_playable_selection := false
+	if grid:
+		has_playable_selection = grid.has_playable_selection()
+
+	_setup_builder_context_menu(has_playable_selection, has_selection)
+	if builder_context_menu == null:
+		return
+
+	builder_context_menu.position = global_position
+	builder_context_menu.popup()
+
+
+func _on_builder_context_menu_id_pressed(id: int) -> void:
+	match id:
+		BUILDER_CONTEXT_PLAY_SELECTION_ID:
+			_play_selected_builder_frames()
+		BUILDER_CONTEXT_REMOVE_SELECTION_ID:
+			_remove_selected_builder_frames()
+
+
+func _play_selected_builder_frames() -> void:
+	var grid := builder_view as BuilderGrid
+	if grid == null or preview_controller == null:
+		return
+
+	var selected_sequence := grid.get_selected_preview_sequence()
+	if selected_sequence.is_empty():
+		return
+
+	preview_controller.apply_sequence_preview([selected_sequence])
+
+	if preview_sprite:
+		preview_sprite.frame = 0
+
+	if btn_preview_playpause:
+		btn_preview_playpause.button_pressed = true
+
+	preview_controller.set_playing(true)
+
+
+func _remove_selected_builder_frames() -> void:
+	var grid := builder_view as BuilderGrid
+	if grid == null:
+		return
+
+	if not grid.remove_selected_cells():
+		return
+
+	_on_builder_sequences_changed(grid.get_row_sequences())
 
 
 func _on_sprite_asset_context_menu_id_pressed(id: int) -> void:
@@ -1105,6 +1267,119 @@ func _on_Btn_TagSubmit_pressed() -> void:
 	_refresh_sprite_list()
 
 	_close_add_tag_window()
+
+func _setup_selected_tag_filter_ui() -> void:
+	if selected_tags_panel:
+		var panel_style := StyleBoxFlat.new()
+		panel_style.bg_color = UiTokens.COLOR_SURFACE.darkened(0.04)
+		panel_style.border_color = UiTokens.COLOR_BORDER
+		panel_style.set_border_width_all(2)
+		panel_style.corner_radius_top_left = 8
+		panel_style.corner_radius_top_right = 8
+		panel_style.corner_radius_bottom_right = 8
+		panel_style.corner_radius_bottom_left = 8
+		selected_tags_panel.add_theme_stylebox_override("panel", panel_style)
+
+	_refresh_selected_tag_filters_ui()
+
+func _refresh_selected_tag_filters_ui() -> void:
+	if selected_tags_panel == null or selected_tags_flow == null:
+		return
+
+	active_sprite_tag_filters = _sanitize_sprite_tag_filters(active_sprite_tag_filters)
+
+	for child in selected_tags_flow.get_children():
+		child.queue_free()
+
+	selected_tags_panel.visible = not active_sprite_tag_filters.is_empty()
+	if active_sprite_tag_filters.is_empty():
+		return
+
+	for tag in active_sprite_tag_filters:
+		selected_tags_flow.add_child(_build_selected_tag_chip(String(tag)))
+
+func _build_selected_tag_chip(tag: String) -> Control:
+	var chip_panel := PanelContainer.new()
+	chip_panel.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	chip_panel.mouse_filter = Control.MOUSE_FILTER_PASS
+
+	var chip_style := StyleBoxFlat.new()
+	chip_style.bg_color = UiTokens.COLOR_ACCENT_PRIMARY
+	chip_style.border_color = UiTokens.COLOR_BORDER
+	chip_style.set_border_width_all(1)
+	chip_style.corner_radius_top_left = 7
+	chip_style.corner_radius_top_right = 7
+	chip_style.corner_radius_bottom_right = 7
+	chip_style.corner_radius_bottom_left = 7
+	chip_panel.add_theme_stylebox_override("panel", chip_style)
+
+	var chip_margin := MarginContainer.new()
+	chip_margin.add_theme_constant_override("margin_left", 10)
+	chip_margin.add_theme_constant_override("margin_top", 5)
+	chip_margin.add_theme_constant_override("margin_right", 8)
+	chip_margin.add_theme_constant_override("margin_bottom", 5)
+	chip_panel.add_child(chip_margin)
+
+	var chip := HBoxContainer.new()
+	chip.alignment = BoxContainer.ALIGNMENT_CENTER
+	chip.mouse_filter = Control.MOUSE_FILTER_PASS
+	chip.add_theme_constant_override("separation", 6)
+	chip_margin.add_child(chip)
+
+	var tag_label := Label.new()
+	tag_label.text = tag
+	tag_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	tag_label.add_theme_color_override("font_color", UiTokens.COLOR_SURFACE)
+
+	var remove_button := Button.new()
+	remove_button.text = "X"
+	remove_button.flat = true
+	remove_button.tooltip_text = "Remove %s filter" % tag
+	remove_button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	remove_button.focus_mode = Control.FOCUS_NONE
+	remove_button.add_theme_color_override("font_color", UiTokens.COLOR_SURFACE)
+	remove_button.add_theme_color_override("font_hover_color", UiTokens.COLOR_SURFACE.lightened(0.18))
+	remove_button.add_theme_color_override("font_pressed_color", UiTokens.COLOR_SURFACE.darkened(0.12))
+	remove_button.pressed.connect(func() -> void:
+		_remove_selected_sprite_tag_filter(tag)
+	)
+
+	chip.add_child(tag_label)
+	chip.add_child(remove_button)
+	return chip_panel
+
+func _remove_selected_sprite_tag_filter(tag: String) -> void:
+	if not active_sprite_tag_filters.has(tag):
+		return
+
+	var updated: Array[String] = []
+	for existing in active_sprite_tag_filters:
+		var existing_tag := String(existing)
+		if existing_tag != tag:
+			updated.append(existing_tag)
+	active_sprite_tag_filters = PackedStringArray(updated)
+	_refresh_selected_tag_filters_ui()
+	_refresh_sprite_list()
+
+func _sanitize_sprite_tag_filters(tags: PackedStringArray) -> PackedStringArray:
+	var all_tags := ProjectModel.get_all_tags()
+	var cleaned: Array[String] = []
+	for raw in tags:
+		var tag := _normalize_tag_input(String(raw))
+		if String(raw) == ALL_SPRITES_FILTER:
+			tag = ALL_SPRITES_FILTER
+		if tag == ALL_SPRITES_FILTER:
+			if not cleaned.has(ALL_SPRITES_FILTER):
+				cleaned.append(ALL_SPRITES_FILTER)
+			continue
+		if tag == "":
+			continue
+		if not all_tags.has(tag):
+			continue
+		if cleaned.has(tag):
+			continue
+		cleaned.append(tag)
+	return PackedStringArray(cleaned)
 
 func _close_add_tag_window() -> void:
 	_pending_tag_asset_ids = PackedStringArray()

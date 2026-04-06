@@ -1,4 +1,4 @@
-[gd_scene load_steps=30 format=3 uid="uid://bqa0mw31xhwuj"]
+[gd_scene load_steps=31 format=3 uid="uid://bqa0mw31xhwuj"]
 
 [ext_resource type="Script" path="res://Scenes/workspace.gd" id="1_myusm"]
 [ext_resource type="Texture2D" uid="uid://c8y0qcbbgem6u" path="res://Assets/settings.png" id="2_5myuk"]
@@ -59,11 +59,29 @@ corner_radius_bottom_left = 12
 shadow_size = 2
 shadow_offset = Vector2(2, 2)
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_sprite_list_panel"]
+content_margin_left = 8.0
+content_margin_top = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 8.0
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.152941, 0.160784, 0.160784, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_myt6v"]
-expand_margin_left = 14.0
-expand_margin_top = 20.0
-expand_margin_right = 14.0
-expand_margin_bottom = 14.0
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
+border_color = Color(0, 0, 0, 1)
+expand_margin_left = 10.0
+expand_margin_top = 10.0
+expand_margin_right = 10.0
+expand_margin_bottom = 10.0
 
 [node name="Workspace" type="Control"]
 layout_mode = 3
@@ -78,7 +96,6 @@ theme = ExtResource("2_o2a2a")
 script = ExtResource("1_myusm")
 asset_tab_width = 90.0
 asset_tab_height = 180.0
-sprite_icon_size = 48
 
 [node name="Background" type="ColorRect" parent="."]
 layout_mode = 1
@@ -813,11 +830,32 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "+"
 
+[node name="SelectedTagsPanel" type="PanelContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 42)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="MarginContainer" type="MarginContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites/SelectedTagsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="SelectedTagsFlow" type="FlowContainer" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites/SelectedTagsPanel/MarginContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/h_separation = 6
+theme_override_constants/v_separation = 6
+
 [node name="List_Sprites" type="ItemList" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_styles/panel = SubResource("StyleBoxFlat_sprite_list_panel")
 allow_reselect = true
 max_columns = 0
 same_column_width = true
@@ -954,6 +992,10 @@ theme = ExtResource("2_o2a2a")
 unique_name_in_owner = true
 theme = ExtResource("2_o2a2a")
 
+[node name="BuilderContextMenu" type="PopupMenu" parent="."]
+unique_name_in_owner = true
+theme = ExtResource("2_o2a2a")
+
 [node name="DeleteSpriteConfirm" type="Window" parent="."]
 unique_name_in_owner = true
 title = "Delete Sprite"
@@ -968,10 +1010,6 @@ anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 theme = ExtResource("2_o2a2a")
-theme_override_constants/margin_left = 16
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 16
-theme_override_constants/margin_bottom = 16
 
 [node name="Panel" type="Panel" parent="DeleteSpriteConfirm/MarginContainer"]
 layout_mode = 2
@@ -1008,9 +1046,17 @@ text = "Delete"
 unique_name_in_owner = true
 title = "Tag Selected"
 position = Vector2i(0, 36)
-size = Vector2i(160, 150)
+size = Vector2i(400, 200)
 visible = false
 theme = ExtResource("2_o2a2a")
+
+[node name="Panel" type="Panel" parent="Win_AddTag"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_myt6v")
 
 [node name="MarginContainer" type="MarginContainer" parent="Win_AddTag"]
 anchors_preset = 15

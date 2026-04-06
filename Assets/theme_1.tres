@@ -1,4 +1,4 @@
-[gd_resource type="Theme" load_steps=18 format=3 uid="uid://b4eob2ew7phm"]
+[gd_resource type="Theme" load_steps=23 format=3 uid="uid://b4eob2ew7phm"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_hover"]
 bg_color = Color(0.34902, 0.341176, 0.611765, 1)
@@ -13,7 +13,7 @@ corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_button_normal"]
-bg_color = Color(0.286275, 0.278431, 0.52549, 1)
+bg_color = Color(0.34902, 0.341176, 0.611765, 1)
 border_width_left = 2
 border_width_top = 2
 border_width_right = 2
@@ -35,6 +35,17 @@ corner_radius_top_left = 6
 corner_radius_top_right = 6
 corner_radius_bottom_right = 6
 corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_hmw3o"]
+bg_color = Color(0.718609, 0.691872, 0.67849, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_2mj86"]
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_ph78o"]
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_w2a1f"]
+bg_color = Color(0.768627, 0.745098, 0.733333, 1)
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_panel"]
 bg_color = Color(0.768627, 0.745098, 0.733333, 1)
@@ -160,13 +171,15 @@ border_width_bottom = 2
 border_color = Color(0, 0, 0, 1)
 expand_margin_top = 35.0
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_oeiiv"]
+
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_window_panel"]
 bg_color = Color(0.768627, 0.745098, 0.733333, 1)
-border_width_left = 2
+border_width_left = 20
 border_width_top = 2
 border_width_right = 2
 border_width_bottom = 2
-border_color = Color(0.152941, 0.160784, 0.160784, 1)
+border_color = Color(0, 0, 0, 1)
 corner_radius_top_left = 8
 corner_radius_top_right = 8
 corner_radius_bottom_right = 8
@@ -182,9 +195,15 @@ Button/styles/hover = SubResource("StyleBoxFlat_button_hover")
 Button/styles/normal = SubResource("StyleBoxFlat_button_normal")
 Button/styles/pressed = SubResource("StyleBoxFlat_button_pressed")
 CheckBox/colors/font_color = Color(0.152941, 0.160784, 0.160784, 1)
+CheckBox/colors/font_disabled_color = Color(0.875, 0.875, 0.875, 0.5)
 CheckBox/colors/font_focus_color = Color(0.152941, 0.160784, 0.160784, 1)
-CheckBox/colors/font_hover_color = Color(0.603922, 0.133333, 0.341176, 1)
+CheckBox/colors/font_hover_color = Color(0, 0, 0, 1)
+CheckBox/colors/font_pressed_color = Color(0, 0, 0, 1)
 CheckBox/font_sizes/font_size = 17
+CheckBox/styles/hover = SubResource("StyleBoxFlat_hmw3o")
+CheckBox/styles/hover_pressed = SubResource("StyleBoxFlat_2mj86")
+CheckBox/styles/normal = SubResource("StyleBoxFlat_ph78o")
+CheckBox/styles/pressed = SubResource("StyleBoxFlat_w2a1f")
 ColorRect/colors/color = Color(0.152941, 0.160784, 0.160784, 1)
 HBoxContainer/constants/separation = 10
 ItemList/colors/font_color = Color(0.152941, 0.160784, 0.160784, 1)
@@ -241,4 +260,5 @@ Window/colors/title_color = Color(0.152941, 0.160784, 0.160784, 1)
 Window/constants/close_h_offset = 27
 Window/constants/close_v_offset = 25
 Window/styles/embedded_border = SubResource("StyleBoxFlat_b72gu")
+Window/styles/embedded_unfocused_border = SubResource("StyleBoxFlat_oeiiv")
 Window/styles/panel = SubResource("StyleBoxFlat_window_panel")
