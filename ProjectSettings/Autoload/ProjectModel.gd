@@ -20,6 +20,7 @@ signal project_loaded
 signal project_saved
 signal animation_list_changed
 signal animation_changed(animation_name: String)
+signal asset_tags_changed(asset_id: String)
 
 var data: Dictionary = {
 	"schema": AnimationProjectSchema.SCHEMA_VERSION,
@@ -50,6 +51,14 @@ const TAG_CATEGORY_IDS := [
 	TAG_CATEGORY_DECORATIONS,
 	TAG_CATEGORY_UI,
 	TAG_CATEGORY_BUILDINGS,
+]
+const TAG_CATEGORY_BRANCH_ORDER := [
+	TAG_CATEGORY_CHARACTERS,
+	TAG_CATEGORY_WALLS,
+	TAG_CATEGORY_DECORATIONS,
+	TAG_CATEGORY_UI,
+	TAG_CATEGORY_BUILDINGS,
+	TAG_CATEGORY_UNLABELED,
 ]
 
 
@@ -342,6 +351,66 @@ func delete_sprite_asset(asset_id: String) -> Error:
 
 	return save()
 
+
+func rename_sprite_asset(asset_id: String, new_name: String) -> Dictionary:
+	var normalized_asset_id := String(asset_id).strip_edges()
+	if project_dir == "" or normalized_asset_id == "":
+		return {"err": ERR_INVALID_PARAMETER, "asset_id": normalized_asset_id}
+
+	var old_file_name := normalized_asset_id.get_file()
+	var extension := old_file_name.get_extension().to_lower()
+	var requested_name := String(new_name).strip_edges()
+	if requested_name == "":
+		return {"err": ERR_INVALID_PARAMETER, "asset_id": normalized_asset_id}
+
+	var requested_base := requested_name.get_basename().strip_edges()
+	if requested_base == "":
+		requested_base = requested_name
+
+	var final_file_name := "%s.%s" % [requested_base, extension] if extension != "" else requested_base
+	var new_asset_id := SPRITES_DIR.path_join(final_file_name)
+	if new_asset_id == normalized_asset_id:
+		return {"err": OK, "asset_id": normalized_asset_id}
+
+	var sprites: Array[String] = get_sprites()
+	if sprites.has(new_asset_id):
+		return {"err": ERR_ALREADY_EXISTS, "asset_id": normalized_asset_id}
+
+	var old_abs_path := project_dir.path_join(normalized_asset_id)
+	var new_abs_path := project_dir.path_join(new_asset_id)
+	if not FileAccess.file_exists(old_abs_path):
+		return {"err": ERR_FILE_NOT_FOUND, "asset_id": normalized_asset_id}
+
+	var rename_err := DirAccess.rename_absolute(old_abs_path, new_abs_path)
+	if rename_err != OK:
+		return {"err": rename_err, "asset_id": normalized_asset_id}
+
+	var sprite_index := sprites.find(normalized_asset_id)
+	if sprite_index >= 0:
+		sprites[sprite_index] = new_asset_id
+	data["assets"]["sprites"] = sprites
+
+	var tags_dict := _get_asset_tags_dict()
+	if tags_dict.has(normalized_asset_id):
+		tags_dict[new_asset_id] = tags_dict[normalized_asset_id]
+		tags_dict.erase(normalized_asset_id)
+	data["asset_tags"] = tags_dict
+
+	var animations = data.get("animations", {})
+	if animations is Dictionary:
+		for anim_name in animations.keys():
+			var anim_data = animations[anim_name]
+			if anim_data is Dictionary:
+				animations[anim_name] = _rename_sprite_in_animation_data(anim_data as Dictionary, normalized_asset_id, new_asset_id)
+		data["animations"] = animations
+
+	var save_err := save()
+	if save_err != OK:
+		return {"err": save_err, "asset_id": normalized_asset_id}
+
+	emit_signal("asset_tags_changed", new_asset_id)
+	return {"err": OK, "asset_id": new_asset_id}
+
 func import_audio(files: PackedStringArray) -> int:
 	if project_dir == "":
 		return ERR_CANT_OPEN
@@ -509,6 +578,17 @@ func normalize_tag_category(raw: String) -> String:
 	return TAG_CATEGORY_UNLABELED
 
 
+func is_color_coded_tag_category(category: String) -> bool:
+	return normalize_tag_category(category) != TAG_CATEGORY_UNLABELED
+
+
+func get_canonical_tag_for_category(category: String) -> String:
+	var normalized := normalize_tag_category(category)
+	if not is_color_coded_tag_category(normalized):
+		return ""
+	return normalized
+
+
 func get_tag_category(tag: String) -> String:
 	var normalized_tag := _normalize_single_tag(tag)
 	if normalized_tag == "":
@@ -516,6 +596,8 @@ func get_tag_category(tag: String) -> String:
 
 	var tag_definitions := _get_tag_definitions_dict()
 	if not tag_definitions.has(normalized_tag):
+		if is_color_coded_tag_category(normalized_tag):
+			return normalized_tag
 		return TAG_CATEGORY_UNLABELED
 
 	return normalize_tag_category(String(tag_definitions[normalized_tag]))
@@ -545,6 +627,59 @@ func ensure_tag_definition(tag: String, category: String = TAG_CATEGORY_UNLABELE
 	data["tag_definitions"] = tag_definitions
 
 
+func is_asset_unlabeled(asset_id: String) -> bool:
+	return get_asset_tags(asset_id).is_empty()
+
+
+func get_asset_custom_tags(asset_id: String) -> PackedStringArray:
+	var custom_tags: Array[String] = []
+	for raw_tag in get_asset_tags(asset_id):
+		var tag := String(raw_tag)
+		if not is_color_coded_tag_category(get_tag_category(tag)):
+			custom_tags.append(tag)
+	return PackedStringArray(custom_tags)
+
+
+func get_asset_color_coded_tag(asset_id: String) -> String:
+	for raw_tag in get_asset_tags(asset_id):
+		var tag := String(raw_tag)
+		if is_color_coded_tag_category(get_tag_category(tag)):
+			return tag
+	return ""
+
+
+func get_asset_branch_category(asset_id: String) -> String:
+	var color_tag := get_asset_color_coded_tag(asset_id)
+	if color_tag == "":
+		return TAG_CATEGORY_UNLABELED
+	return get_tag_category(color_tag)
+
+
+func set_asset_branch_category(asset_id: String, category: String) -> void:
+	var normalized_asset_id := String(asset_id).strip_edges()
+	if normalized_asset_id == "":
+		return
+
+	var normalized_category := normalize_tag_category(category)
+	if normalized_category == TAG_CATEGORY_UNLABELED:
+		set_asset_tags(normalized_asset_id, PackedStringArray())
+		return
+
+	var custom_tags := get_asset_custom_tags(normalized_asset_id)
+	var updated_tags: Array[String] = [get_canonical_tag_for_category(normalized_category)]
+	for custom_tag in custom_tags:
+		updated_tags.append(String(custom_tag))
+
+	set_asset_tags(normalized_asset_id, PackedStringArray(updated_tags))
+
+
+func add_custom_tag_to_asset(asset_id: String, tag: String) -> void:
+	var normalized_tag := _normalize_single_tag(tag)
+	if normalized_tag == "":
+		return
+	add_asset_tags(asset_id, PackedStringArray([normalized_tag]), TAG_CATEGORY_UNLABELED)
+
+
 func set_asset_tags(asset_id: String, tags: PackedStringArray) -> void:
 	var tags_dict := _get_asset_tags_dict()
 	var cleaned := _normalize_tags(tags)
@@ -556,6 +691,7 @@ func set_asset_tags(asset_id: String, tags: PackedStringArray) -> void:
 
 	data["asset_tags"] = tags_dict
 	save()  # IMPORTANT: persist tags immediately
+	emit_signal("asset_tags_changed", asset_id)
 
 
 func add_asset_tags(
@@ -571,9 +707,12 @@ func add_asset_tags(
 		var norm := _normalize_single_tag(t)
 		if norm == "":
 			continue
-		ensure_tag_definition(norm, normalized_category)
-		if not merged.has(norm):
-			merged.append(norm)
+		var final_tag := norm
+		if is_color_coded_tag_category(normalized_category):
+			final_tag = get_canonical_tag_for_category(normalized_category)
+		ensure_tag_definition(final_tag, normalized_category)
+		if not merged.has(final_tag):
+			merged.append(final_tag)
 
 	set_asset_tags(asset_id, PackedStringArray(merged))
 
@@ -623,11 +762,29 @@ func get_assets_with_tag(tag: String) -> Array:
 
 
 func _normalize_tags(tags: PackedStringArray) -> PackedStringArray:
-	var out: Array = []
+	var custom_tags: Array[String] = []
+	var color_coded_tag := ""
 	for raw in tags:
 		var t := _normalize_single_tag(raw)
-		if t != "" and not out.has(t):
-			out.append(t)
+		if t == "":
+			continue
+
+		var category := get_tag_category(t)
+		if is_color_coded_tag_category(category):
+			var canonical_tag := get_canonical_tag_for_category(category)
+			ensure_tag_definition(canonical_tag, category)
+			color_coded_tag = canonical_tag
+			continue
+
+		ensure_tag_definition(t, TAG_CATEGORY_UNLABELED)
+		if not custom_tags.has(t):
+			custom_tags.append(t)
+
+	var out: Array[String] = []
+	if color_coded_tag != "":
+		out.append(color_coded_tag)
+	for custom_tag in custom_tags:
+		out.append(custom_tag)
 	return PackedStringArray(out)
 
 
@@ -681,6 +838,39 @@ func _remove_sprite_from_animation_data(anim: Dictionary, asset_id: String) -> D
 		cleaned["sequences"] = kept_sequences
 
 	return cleaned
+
+
+func _rename_sprite_in_animation_data(anim: Dictionary, old_asset_id: String, new_asset_id: String) -> Dictionary:
+	var renamed := anim.duplicate(true)
+
+	if renamed.has("cells"):
+		var updated_cells: Array = []
+		var raw_cells = renamed.get("cells", [])
+		if raw_cells is Array:
+			for cell in raw_cells:
+				if not (cell is Dictionary):
+					continue
+				var cell_dict := (cell as Dictionary).duplicate(true)
+				if String(cell_dict.get("rel", "")) == old_asset_id:
+					cell_dict["rel"] = new_asset_id
+				updated_cells.append(cell_dict)
+		renamed["cells"] = updated_cells
+
+	if renamed.has("sequences"):
+		var updated_sequences: Array = []
+		var raw_sequences = renamed.get("sequences", [])
+		if raw_sequences is Array:
+			for seq in raw_sequences:
+				if not (seq is Array):
+					continue
+				var updated_seq: Array = []
+				for rel in seq:
+					var rel_str := String(rel)
+					updated_seq.append(new_asset_id if rel_str == old_asset_id else rel_str)
+				updated_sequences.append(updated_seq)
+		renamed["sequences"] = updated_sequences
+
+	return renamed
 	
 	
 const ERR_NO_PROJECT        := 1001

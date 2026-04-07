@@ -1,0 +1,203 @@
+[gd_scene load_steps=4 format=3 uid="uid://d3xcqb2vxcdol"]
+
+[ext_resource type="Script" path="res://Scenes/AssetBook.gd" id="1_12yk0"]
+[ext_resource type="Theme" uid="uid://b4eob2ew7phm" path="res://Assets/theme_1.tres" id="2_h8riu"]
+[ext_resource type="Script" path="res://Scenes/widgets/AssetBookTree.gd" id="3_53x2s"]
+
+[node name="AssetBook" type="Control"]
+custom_minimum_size = Vector2(1200, 760)
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme = ExtResource("2_h8riu")
+script = ExtResource("1_12yk0")
+
+[node name="MarginContainer" type="MarginContainer" parent="."]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="RootVBox" type="VBoxContainer" parent="MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="Label_Title" type="Label" parent="MarginContainer/RootVBox"]
+layout_mode = 2
+text = "Asset Book"
+
+[node name="Label_Subtitle" type="Label" parent="MarginContainer/RootVBox"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 16
+text = "Browse project assets by coded category, custom tag, or unlabeled state."
+
+[node name="TabContainer" type="TabContainer" parent="MarginContainer/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Sprites" type="Control" parent="MarginContainer/RootVBox/TabContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="HSplitContainer" type="HSplitContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites"]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelContainer_Left" type="PanelContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MarginContainer" type="MarginContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Left"]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Left/MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="Label_Search" type="Label" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer/HBoxContainer"]
+layout_mode = 2
+text = "Search:"
+
+[node name="Search_Sprites" type="LineEdit" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer/HBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Filter sprites by file name"
+
+[node name="Tree_Sprites" type="Tree" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("3_53x2s")
+
+[node name="PanelContainer_Right" type="PanelContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MarginContainer" type="MarginContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Right"]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Right/MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Label" type="Label" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Right/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Sprite Browser"
+horizontal_alignment = 1
+
+[node name="Label_Help" type="Label" parent="MarginContainer/RootVBox/TabContainer/Sprites/HSplitContainer/PanelContainer_Right/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Drag a sprite onto Characters, Walls, Decorations, UI, Buildings, or Unlabeled to change its coded branch.
+
+If a sprite has only custom tags, it appears under those custom branches.
+If it has no tags, it appears under Unlabeled."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3
+
+[node name="Sounds" type="Control" parent="MarginContainer/RootVBox/TabContainer"]
+visible = false
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="HSplitContainer" type="HSplitContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds"]
+layout_mode = 0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="PanelContainer_Left" type="PanelContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer"]
+custom_minimum_size = Vector2(420, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MarginContainer" type="MarginContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Left"]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Left/MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="HBoxContainer" type="HBoxContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer"]
+layout_mode = 2
+
+[node name="Label_Search" type="Label" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer/HBoxContainer"]
+layout_mode = 2
+text = "Search:"
+
+[node name="Search_Sounds" type="LineEdit" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer/HBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+placeholder_text = "Filter sounds by file name"
+
+[node name="Tree_Sounds" type="Tree" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Left/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+script = ExtResource("3_53x2s")
+asset_kind = "sound"
+
+[node name="PanelContainer_Right" type="PanelContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="MarginContainer" type="MarginContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Right"]
+layout_mode = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Right/MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+alignment = 1
+
+[node name="Label" type="Label" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Right/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Sound Browser"
+horizontal_alignment = 1
+
+[node name="Label_Help" type="Label" parent="MarginContainer/RootVBox/TabContainer/Sounds/HSplitContainer/PanelContainer_Right/MarginContainer/VBoxContainer"]
+layout_mode = 2
+text = "Sounds follow the same tree rules as sprites.
+
+Drag a sound onto a coded branch to replace its primary coded tag, drag onto Unlabeled to clear all tags, or drag onto a custom branch to add that custom tag."
+horizontal_alignment = 1
+vertical_alignment = 1
+autowrap_mode = 3

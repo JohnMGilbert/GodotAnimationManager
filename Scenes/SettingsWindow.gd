@@ -1,15 +1,13 @@
 extends Window
 class_name SettingsWindow
 
-signal settings_applied(grid_cell_size: int, preview_fps: float, repo_path: String, ui_scale: float)
+signal settings_applied(grid_cell_size: int, preview_fps: float, repo_path: String)
 
 @onready var header: Control = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/Header")
 @onready var btn_close: Button = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/Header/HeaderHBox/Btn_Close")
 @onready var spin_cell_size: SpinBox = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/HBoxContainer/Spin_CellSize")
 @onready var spin_preview_fps: SpinBox = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/HBoxContainer2/Spin_PreviewFPS")
-@onready var spin_ui_scale: SpinBox = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/HBoxContainerUIScale/Spin_UIScale")
 @onready var content_vbox: VBoxContainer = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer")
-@onready var repo_row: HBoxContainer = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/HBoxContainerRepo")
 @onready var line_repo_path: LineEdit = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/HBoxContainerRepo/LineEdit_RepoPath")
 @onready var btn_browse_repo: Button = get_node_or_null("MarginContainer/PanelContainer/VBoxContainer/HBoxContainerRepo/Btn_BrowseRepo")
 
@@ -21,7 +19,6 @@ var _dragging_window: bool = false
 var _drag_offset: Vector2i = Vector2i.ZERO
 
 func _ready() -> void:
-	_ensure_ui_scale_row()
 	call_deferred("_fit_to_contents")
 
 	fd_repo_dir.theme = theme
@@ -58,56 +55,16 @@ func _on_apply_pressed() -> void:
 	var cell_size: int = int(spin_cell_size.value) if spin_cell_size else 0
 	var fps: float = float(spin_preview_fps.value) if spin_preview_fps else 0.0
 	var repo: String = line_repo_path.text.strip_edges() if line_repo_path else ""
-	var ui_scale: float = float(spin_ui_scale.value) if spin_ui_scale else AppState.get_ui_scale()
-	settings_applied.emit(cell_size, fps, repo, ui_scale)
+	settings_applied.emit(cell_size, fps, repo)
 	hide()
 
-func set_current_values(grid_cell_size: int, preview_fps: float, repo_path: String, ui_scale: float) -> void:
+func set_current_values(grid_cell_size: int, preview_fps: float, repo_path: String) -> void:
 	if spin_cell_size:
 		spin_cell_size.value = grid_cell_size
 	if spin_preview_fps:
 		spin_preview_fps.value = preview_fps
 	if line_repo_path:
 		line_repo_path.text = repo_path
-	if spin_ui_scale:
-		spin_ui_scale.value = ui_scale
-
-func _ensure_ui_scale_row() -> void:
-	if spin_ui_scale != null:
-		return
-	if content_vbox == null:
-		push_warning("SettingsWindow is missing its content VBoxContainer; UI scale control could not be created.")
-		return
-
-	var row := HBoxContainer.new()
-	row.name = "HBoxContainerUIScale"
-
-	var label := Label.new()
-	label.name = "LabelUIScale"
-	label.text = "UI Scale"
-	row.add_child(label)
-
-	spin_ui_scale = SpinBox.new()
-	spin_ui_scale.name = "Spin_UIScale"
-	spin_ui_scale.custom_minimum_size = Vector2(120, 0)
-	spin_ui_scale.min_value = 0.75
-	spin_ui_scale.max_value = 1.75
-	spin_ui_scale.step = 0.05
-	spin_ui_scale.value = AppState.get_ui_scale()
-	row.add_child(spin_ui_scale)
-
-	var hint := Label.new()
-	hint.name = "LabelUIScaleHint"
-	hint.text = "1.0 = default"
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(hint)
-
-	if repo_row and repo_row.get_parent() == content_vbox:
-		var repo_index := repo_row.get_index()
-		content_vbox.add_child(row)
-		content_vbox.move_child(row, repo_index)
-	else:
-		content_vbox.add_child(row)
 
 func _fit_to_contents() -> void:
 	if content_vbox == null:

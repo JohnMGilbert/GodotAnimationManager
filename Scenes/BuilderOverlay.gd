@@ -469,6 +469,55 @@ func remove_sprite_asset_references(asset_id: String) -> void:
 		data[KEY_DATA] = _remove_sprite_from_animation_data(data.get(KEY_DATA, {}), asset_id)
 		animations[name] = data
 
+
+func rename_sprite_asset_references(old_asset_id: String, new_asset_id: String) -> void:
+	if old_asset_id == "" or new_asset_id == "" or old_asset_id == new_asset_id:
+		return
+
+	for name in animation_order:
+		var data := _ensure_anim_entry(name)
+		data[KEY_DATA] = _rename_sprite_in_animation_data(data.get(KEY_DATA, {}), old_asset_id, new_asset_id)
+		animations[name] = data
+
+	if builder_grid:
+		var current_anim_name := _get_current_anim_name()
+		if current_anim_name != "":
+			var current_data := _ensure_anim_entry(current_anim_name)
+			builder_grid.load_from_animation_data(current_data.get(KEY_DATA, {}))
+
+
+func _rename_sprite_in_animation_data(anim: Dictionary, old_asset_id: String, new_asset_id: String) -> Dictionary:
+	var renamed := anim.duplicate(true)
+
+	if renamed.has("cells"):
+		var updated_cells: Array = []
+		var raw_cells = renamed.get("cells", [])
+		if raw_cells is Array:
+			for cell in raw_cells:
+				if not (cell is Dictionary):
+					continue
+				var cell_dict := (cell as Dictionary).duplicate(true)
+				if String(cell_dict.get("rel", "")) == old_asset_id:
+					cell_dict["rel"] = new_asset_id
+				updated_cells.append(cell_dict)
+		renamed["cells"] = updated_cells
+
+	if renamed.has("sequences"):
+		var updated_sequences: Array = []
+		var raw_sequences = renamed.get("sequences", [])
+		if raw_sequences is Array:
+			for seq in raw_sequences:
+				if not (seq is Array):
+					continue
+				var updated_seq: Array = []
+				for rel in seq:
+					var rel_str := String(rel)
+					updated_seq.append(new_asset_id if rel_str == old_asset_id else rel_str)
+				updated_sequences.append(updated_seq)
+		renamed["sequences"] = updated_sequences
+
+	return renamed
+
 	var current_name := _get_current_anim_name()
 	if current_name != "" and builder_grid:
 		var current_data := _ensure_anim_entry(current_name)

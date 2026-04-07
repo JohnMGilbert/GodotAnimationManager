@@ -1,4 +1,4 @@
-[gd_scene load_steps=31 format=3 uid="uid://bqa0mw31xhwuj"]
+[gd_scene load_steps=33 format=3 uid="uid://bqa0mw31xhwuj"]
 
 [ext_resource type="Script" path="res://Scenes/workspace.gd" id="1_myusm"]
 [ext_resource type="Texture2D" uid="uid://c8y0qcbbgem6u" path="res://Assets/settings.png" id="2_5myuk"]
@@ -23,8 +23,10 @@
 [ext_resource type="Script" path="res://Scenes/widgets/SoundList.gd" id="17_4rsy7"]
 [ext_resource type="PackedScene" uid="uid://ddum0qkw4vig0" path="res://settings_window.tscn" id="17_sswpc"]
 [ext_resource type="Texture2D" uid="uid://c3i60hovrdah6" path="res://Assets/speaker-filled-audio-tool.png" id="18_srjvv"]
+[ext_resource type="Texture2D" uid="uid://dh2ddes7nxd65" path="res://Assets/open-book.png" id="21_r406s"]
 [ext_resource type="FontFile" uid="uid://cr84p7hiulgxe" path="res://Assets/game_boy_1989.ttf" id="22_oqp5p"]
 [ext_resource type="PackedScene" uid="uid://nwx7sk7cfh5l" path="res://spritesheet_dialog.tscn" id="25_r61ma"]
+[ext_resource type="PackedScene" uid="uid://d3xcqb2vxcdol" path="res://Scenes/AssetBook.tscn" id="26_dh0f0"]
 
 [sub_resource type="StyleBoxFlat" id="StyleBoxFlat_f0813"]
 bg_color = Color(0.768627, 0.745098, 0.733333, 1)
@@ -807,6 +809,15 @@ custom_minimum_size = Vector2(200, 2.08165e-12)
 layout_mode = 2
 placeholder_text = "Search..."
 
+[node name="Btn_AssetBookSprites" type="TextureButton" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites/HBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+tooltip_text = "Open Asset Library"
+texture_normal = ExtResource("21_r406s")
+ignore_texture_size = true
+stretch_mode = 0
+
 [node name="Btn_ImportSprites" type="Button" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer/TabPage_Sprites/Toolbar_Sprites/HBoxContainer"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -922,6 +933,17 @@ layout_mode = 2
 custom_minimum_size = Vector2(200, 2.08165e-12)
 layout_mode = 2
 placeholder_text = "Search..."
+
+[node name="Btn_AssetBookSound" type="TextureButton" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer2/TabPage_Sound/Toolbar_Sound/HBoxContainer"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(36, 36)
+layout_mode = 2
+tooltip_text = "Open Asset Library"
+texture_normal = ExtResource("2_5myuk")
+texture_pressed = ExtResource("2_5myuk")
+texture_hover = ExtResource("5_e1j4g")
+ignore_texture_size = true
+stretch_mode = 0
 
 [node name="Btn_ImportSound" type="Button" parent="MarginContainer/RootVBox/VS_Main_Assets/AssetsPanel/AssetTabSplit/AssetsTab/MarginContainer2/TabPage_Sound/Toolbar_Sound/HBoxContainer"]
 unique_name_in_owner = true
@@ -1042,6 +1064,53 @@ unique_name_in_owner = true
 layout_mode = 2
 text = "Delete"
 
+[node name="RenameSpriteWindow" type="Window" parent="."]
+unique_name_in_owner = true
+title = "Rename Frame"
+position = Vector2i(0, 36)
+size = Vector2i(520, 260)
+min_size = Vector2i(420, 160)
+theme = ExtResource("2_o2a2a")
+
+[node name="MarginContainer" type="MarginContainer" parent="RenameSpriteWindow"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("2_o2a2a")
+
+[node name="Panel" type="Panel" parent="RenameSpriteWindow/MarginContainer"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("StyleBoxFlat_myt6v")
+
+[node name="VBoxContainer" type="VBoxContainer" parent="RenameSpriteWindow/MarginContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Label_RenameSprite" type="Label" parent="RenameSpriteWindow/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Enter a new frame name."
+autowrap_mode = 3
+
+[node name="LineEdit_RenameSprite" type="LineEdit" parent="RenameSpriteWindow/MarginContainer/VBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="HBoxContainer" type="HBoxContainer" parent="RenameSpriteWindow/MarginContainer/VBoxContainer"]
+layout_mode = 2
+alignment = 2
+
+[node name="Btn_RenameSpriteCancel" type="Button" parent="RenameSpriteWindow/MarginContainer/VBoxContainer/HBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cancel"
+
+[node name="Btn_RenameSpriteConfirm" type="Button" parent="RenameSpriteWindow/MarginContainer/VBoxContainer/HBoxContainer"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rename"
+
 [node name="Win_AddTag" type="Window" parent="."]
 unique_name_in_owner = true
 title = "Tag Selected"
@@ -1117,3 +1186,14 @@ theme = ExtResource("2_o2a2a")
 [node name="SpritesheetDialog" parent="." instance=ExtResource("25_r61ma")]
 unique_name_in_owner = true
 visible = false
+
+[node name="AssetBookWindow" type="Window" parent="."]
+unique_name_in_owner = true
+title = "Asset Book"
+position = Vector2i(120, 80)
+size = Vector2i(1240, 820)
+visible = false
+min_size = Vector2i(1240, 820)
+theme = ExtResource("2_o2a2a")
+
+[node name="AssetBook" parent="AssetBookWindow" instance=ExtResource("26_dh0f0")]

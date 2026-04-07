@@ -92,11 +92,6 @@ static func _scale_stylebox(stylebox: StyleBox, ui_scale: float) -> StyleBox:
 	var scaled := stylebox.duplicate(true)
 	if scaled is StyleBoxFlat:
 		var flat := scaled as StyleBoxFlat
-		flat.border_width_left = _scale_positive_int(flat.border_width_left, ui_scale)
-		flat.border_width_top = _scale_positive_int(flat.border_width_top, ui_scale)
-		flat.border_width_right = _scale_positive_int(flat.border_width_right, ui_scale)
-		flat.border_width_bottom = _scale_positive_int(flat.border_width_bottom, ui_scale)
-
 		flat.corner_radius_top_left = _scale_positive_int(flat.corner_radius_top_left, ui_scale)
 		flat.corner_radius_top_right = _scale_positive_int(flat.corner_radius_top_right, ui_scale)
 		flat.corner_radius_bottom_right = _scale_positive_int(flat.corner_radius_bottom_right, ui_scale)

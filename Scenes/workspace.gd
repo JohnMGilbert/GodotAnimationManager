@@ -3,6 +3,7 @@ const PreviewControllerScript = preload("res://Scenes/PreviewController.gd")
 const WorkspaceTheme = preload("res://Assets/theme_1.tres")
 const UiThemeScalerScript = preload("res://ProjectSettings/UiThemeScaler.gd")
 const UiTokens = preload("res://ProjectSettings/UiTokens.gd")
+const FIXED_UI_SCALE := 1.75
 
 # Target proportions
 const MAIN_VS_FRACTION_TOP := 0.70
@@ -29,7 +30,8 @@ const ASSET_TAB_ICON_PRESSED := Color(0.152941, 0.160784, 0.160784, 0.70)
 const BUILDER_CONTEXT_PLAY_SELECTION_ID := 1
 const BUILDER_CONTEXT_REMOVE_SELECTION_ID := 2
 const SPRITE_CONTEXT_TAG_SELECTED_ID := 1
-const SPRITE_CONTEXT_DELETE_ID := 2
+const SPRITE_CONTEXT_RENAME_ID := 2
+const SPRITE_CONTEXT_DELETE_ID := 3
 const ALL_SPRITES_FILTER := "All sprites"
 const SPRITE_ICON_SIZE_MIN := 32
 const SPRITE_ICON_SIZE_MAX := 352
@@ -75,6 +77,7 @@ var _asset_tab_shadow_style: StyleBoxFlat
 
 # Sprites UI
 @onready var list_sprites: ItemList      = %List_Sprites
+@onready var btn_asset_book_sprites: TextureButton = %Btn_AssetBookSprites
 @onready var btn_import_sprites: Button  = %Btn_ImportSprites
 @onready var btn_sprite_size_down: Button = %Btn_SpriteSizeDown
 @onready var btn_sprite_size_up: Button = %Btn_SpriteSizeUp
@@ -82,12 +85,18 @@ var _asset_tab_shadow_style: StyleBoxFlat
 @onready var drag_indicator_lable: Label = %DragIndicatorLabel
 @onready var sprite_asset_context_menu: PopupMenu = %SpriteAssetContextMenu
 @onready var win_delete_sprite_confirm: Window = %DeleteSpriteConfirm
+@onready var win_rename_sprite: Window = %RenameSpriteWindow
 @onready var lbl_delete_sprite_message: Label = %Label_Message
+@onready var lbl_rename_sprite: Label = %Label_RenameSprite
 @onready var btn_delete_sprite_cancel: Button = %Btn_DeleteSpriteCancel
 @onready var btn_delete_sprite_confirm: Button = %Btn_DeleteSpriteConfirm
+@onready var edit_rename_sprite: LineEdit = %LineEdit_RenameSprite
+@onready var btn_rename_sprite_cancel: Button = %Btn_RenameSpriteCancel
+@onready var btn_rename_sprite_confirm: Button = %Btn_RenameSpriteConfirm
 
 # --- SOUND UI (mirrors sprite tab) ---
 @onready var list_sound: ItemList        = %List_Sound
+@onready var btn_asset_book_sound: TextureButton = %Btn_AssetBookSound
 @onready var btn_import_sound: Button    = %Btn_ImportSound
 @onready var fd_import_sound: FileDialog = $FD_Import_Sound
 @onready var drag_indicator_sound_label: Label = %DragIndicatorLabel_Sound
@@ -159,6 +168,7 @@ var preview_controller: PreviewController = null
 @onready var selected_tags_flow: FlowContainer = %SelectedTagsFlow
 
 @onready var win_add_tag: Window          = %Win_AddTag
+@onready var asset_book_window: Window    = %AssetBookWindow
 @onready var edit_tag_name: LineEdit      = %LineEdit_TagName
 @onready var option_tag_category: OptionButton = %OptionButton_TagCategory
 @onready var popup_tag_suggestions: PopupMenu = %TagSuggestionsPopup
@@ -168,6 +178,7 @@ var preview_controller: PreviewController = null
 var active_sprite_tag_filters: PackedStringArray = PackedStringArray()
 var _pending_tag_asset_ids: PackedStringArray = PackedStringArray()
 var _pending_delete_sprite_asset_ids: PackedStringArray = PackedStringArray()
+var _pending_rename_sprite_asset_id: String = ""
 var _base_workspace_theme: Theme
 var _scaled_workspace_theme: Theme
 var _modal_windows: Array[Window] = []
@@ -179,7 +190,7 @@ func _ready() -> void:
 	resized.connect(_on_workspace_resized)
 	call_deferred("_apply_workspace_window_mode")
 	_base_workspace_theme = WorkspaceTheme
-	_apply_ui_scale(AppState.get_ui_scale())
+	_apply_ui_scale(FIXED_UI_SCALE)
 
 	tab_buttons = [tab_sprites_btn, tab_sound_btn]
 	tab_shells = [tab_sprites_shell, tab_sound_shell]
@@ -217,11 +228,34 @@ func _ready() -> void:
 	if btn_add_tags:
 		btn_add_tags.pressed.connect(_on_Btn_AddTags_pressed)
 
+	if btn_asset_book_sprites:
+		btn_asset_book_sprites.pressed.connect(_open_asset_book_window)
+
+	if btn_asset_book_sound:
+		btn_asset_book_sound.pressed.connect(_open_asset_book_window)
+
 	if btn_tag_cancel:
 		btn_tag_cancel.pressed.connect(_close_add_tag_window)
 
 	if win_add_tag:
 		win_add_tag.close_requested.connect(_close_add_tag_window)
+
+	if btn_rename_sprite_cancel:
+		btn_rename_sprite_cancel.pressed.connect(_close_rename_sprite_window)
+
+	if btn_rename_sprite_confirm:
+		btn_rename_sprite_confirm.pressed.connect(_on_rename_sprite_confirm_pressed)
+
+	if edit_rename_sprite:
+		edit_rename_sprite.text_submitted.connect(func(_text: String) -> void:
+			_on_rename_sprite_confirm_pressed()
+		)
+
+	if win_rename_sprite:
+		win_rename_sprite.close_requested.connect(_close_rename_sprite_window)
+
+	if asset_book_window:
+		asset_book_window.close_requested.connect(_close_asset_book_window)
 
 	if btn_tag_submit:
 		btn_tag_submit.pressed.connect(_on_Btn_TagSubmit_pressed)
@@ -302,8 +336,6 @@ func _ready() -> void:
 	# Load editor state (animations + settings) from the editor-state file
 	_load_editor_state()
 	call_deferred("_apply_workspace_layout")
-	if not AppState.ui_scale_changed.is_connected(_on_app_ui_scale_changed):
-		AppState.ui_scale_changed.connect(_on_app_ui_scale_changed)
 	
 		## FORCE-ENABLE MASTER BUS FOR DEBUG
 	#var master_idx := AudioServer.get_bus_index("Master")
@@ -323,6 +355,8 @@ func _setup_modal_windows() -> void:
 	_register_modal_window(settings_window)
 	_register_modal_window(win_add_tag)
 	_register_modal_window(win_delete_sprite_confirm)
+	_register_modal_window(win_rename_sprite)
+	_register_modal_window(asset_book_window)
 	_register_modal_window(dlg_sheet)
 	_register_modal_window(fd_import_sprites)
 	_register_modal_window(fd_import_sound)
@@ -512,7 +546,7 @@ func _on_builder_settings_pressed() -> void:
 	print("Pressed settings button")
 	if settings_window:
 		if builder_view:
-			settings_window.set_current_values(builder_view.cell_size, preview_fps, export_repo_path, AppState.get_ui_scale())
+			settings_window.set_current_values(builder_view.cell_size, preview_fps, export_repo_path)
 		settings_window.popup_centered()
 
 func _on_eraser_pressed() -> void:
@@ -560,7 +594,7 @@ func _on_preview_loop_pressed() -> void:
 	ProjectModel.set_export_playback(preview_fps, btn_preview_loop.button_pressed if btn_preview_loop else true)
 
 
-func _on_settings_applied(grid_cell_size: int, preview_fps_new: float, repo_path: String, ui_scale: float) -> void:
+func _on_settings_applied(grid_cell_size: int, preview_fps_new: float, repo_path: String) -> void:
 	# Save repo path (even if empty)
 	export_repo_path = repo_path
 
@@ -580,12 +614,7 @@ func _on_settings_applied(grid_cell_size: int, preview_fps_new: float, repo_path
 	if repo_path != "":
 		ProjectModel.set_export_repo(repo_path)
 
-	AppState.set_ui_scale(ui_scale)
-
 	save_editor_state()
-
-func _on_app_ui_scale_changed(ui_scale: float) -> void:
-	_apply_ui_scale(ui_scale)
 
 func _apply_ui_scale(ui_scale: float) -> void:
 	_scaled_workspace_theme = UiThemeScalerScript.build_scaled_theme(_base_workspace_theme, ui_scale)
@@ -593,6 +622,8 @@ func _apply_ui_scale(ui_scale: float) -> void:
 		return
 	theme = _scaled_workspace_theme
 	_apply_scaled_theme_to_subtree(self)
+	_apply_unscaled_theme_to_subtree(win_rename_sprite)
+	_apply_fixed_window_border_style(win_rename_sprite)
 	if settings_window:
 		settings_window.theme = _scaled_workspace_theme
 		if settings_window.fd_repo_dir:
@@ -611,6 +642,34 @@ func _apply_scaled_theme_to_subtree(node: Node) -> void:
 
 	for child in node.get_children():
 		_apply_scaled_theme_to_subtree(child)
+
+
+func _apply_fixed_window_border_style(window: Window) -> void:
+	if window == null or _base_workspace_theme == null:
+		return
+
+	for style_name in ["panel", "embedded_border", "embedded_unfocused_border"]:
+		if not _base_workspace_theme.has_stylebox(style_name, "Window"):
+			continue
+		window.set(
+			"theme_override_styles/%s" % style_name,
+			_base_workspace_theme.get_stylebox(style_name, "Window").duplicate(true)
+		)
+
+
+func _apply_unscaled_theme_to_subtree(node: Node) -> void:
+	if node == null or _base_workspace_theme == null:
+		return
+
+	if node is Control:
+		var control := node as Control
+		control.theme = _base_workspace_theme
+	elif node is Window:
+		var window := node as Window
+		window.theme = _base_workspace_theme
+
+	for child in node.get_children():
+		_apply_unscaled_theme_to_subtree(child)
 
 func _prompt_spritesheet_import(path: String) -> void:
 	var img := Image.new()
@@ -1110,6 +1169,7 @@ func _setup_sprite_asset_context_menu() -> void:
 
 	sprite_asset_context_menu.clear()
 	sprite_asset_context_menu.add_item("Tag Selected", SPRITE_CONTEXT_TAG_SELECTED_ID)
+	sprite_asset_context_menu.add_item("Rename Frame", SPRITE_CONTEXT_RENAME_ID)
 	sprite_asset_context_menu.add_separator()
 	sprite_asset_context_menu.add_item("Delete", SPRITE_CONTEXT_DELETE_ID)
 
@@ -1255,6 +1315,8 @@ func _on_sprite_asset_context_menu_id_pressed(id: int) -> void:
 	match id:
 		SPRITE_CONTEXT_TAG_SELECTED_ID:
 			_open_add_tag_window(_get_selected_sprite_asset_ids())
+		SPRITE_CONTEXT_RENAME_ID:
+			_open_rename_sprite_window()
 		SPRITE_CONTEXT_DELETE_ID:
 			if _pending_delete_sprite_asset_ids.is_empty():
 				return
@@ -1274,6 +1336,65 @@ func _on_delete_sprite_cancel_pressed() -> void:
 	if win_delete_sprite_confirm:
 		win_delete_sprite_confirm.hide()
 	_pending_delete_sprite_asset_ids = PackedStringArray()
+
+
+func _open_rename_sprite_window() -> void:
+	var asset_ids := _get_selected_sprite_asset_ids()
+	if asset_ids.size() != 1:
+		_notify("Select exactly one sprite frame to rename.")
+		return
+
+	_pending_rename_sprite_asset_id = String(asset_ids[0])
+	if lbl_rename_sprite:
+		lbl_rename_sprite.text = "Rename \"%s\"." % _truncate_display_name(_pending_rename_sprite_asset_id.get_file())
+	if edit_rename_sprite:
+		edit_rename_sprite.text = _pending_rename_sprite_asset_id.get_file().get_basename()
+		edit_rename_sprite.select_all()
+	if win_rename_sprite:
+		win_rename_sprite.popup_centered()
+	if edit_rename_sprite:
+		edit_rename_sprite.grab_focus()
+
+
+func _close_rename_sprite_window() -> void:
+	_pending_rename_sprite_asset_id = ""
+	if edit_rename_sprite:
+		edit_rename_sprite.text = ""
+	if win_rename_sprite:
+		win_rename_sprite.hide()
+
+
+func _on_rename_sprite_confirm_pressed() -> void:
+	if _pending_rename_sprite_asset_id == "":
+		_close_rename_sprite_window()
+		return
+
+	if edit_rename_sprite == null:
+		return
+
+	var requested_name := edit_rename_sprite.text.strip_edges()
+	if requested_name == "":
+		_notify("Enter a frame name before clicking Rename.")
+		edit_rename_sprite.grab_focus()
+		return
+
+	var rename_result := ProjectModel.rename_sprite_asset(_pending_rename_sprite_asset_id, requested_name)
+	var rename_err := int(rename_result.get("err", ERR_CANT_CREATE))
+	if rename_err != OK:
+		if rename_err == ERR_ALREADY_EXISTS:
+			_notify("A sprite frame with that name already exists.")
+		else:
+			_notify("Failed to rename sprite %s (code %d)." % [_pending_rename_sprite_asset_id, rename_err])
+		return
+
+	var new_asset_id := String(rename_result.get("asset_id", _pending_rename_sprite_asset_id))
+	if builder_overlay:
+		builder_overlay.rename_sprite_asset_references(_pending_rename_sprite_asset_id, new_asset_id)
+
+	_refresh_sprite_tag_filter_options()
+	_refresh_sprite_list()
+	save_editor_state()
+	_close_rename_sprite_window()
 
 
 func _on_delete_sprite_confirm_pressed() -> void:
@@ -1372,14 +1493,16 @@ func _on_Btn_TagSubmit_pressed() -> void:
 		_close_add_tag_window()
 		return
 
+	var selected_category := _get_selected_tag_category()
 	var norm := _normalize_tag_input(edit_tag_name.text)
-	if norm == "":
-		_notify("Enter a tag name before clicking OK.")
+	if ProjectModel.is_color_coded_tag_category(selected_category):
+		norm = ProjectModel.get_canonical_tag_for_category(selected_category)
+	elif norm == "":
+		_notify("Enter a custom tag name before clicking OK.")
 		edit_tag_name.grab_focus()
 		return
 
 	var tag_arr := PackedStringArray([norm])
-	var selected_category := _get_selected_tag_category()
 	if ProjectModel.get_all_tags().has(norm):
 		selected_category = ProjectModel.get_tag_category(norm)
 
@@ -1518,6 +1641,18 @@ func _close_add_tag_window() -> void:
 		popup_tag_suggestions.hide()
 	if win_add_tag:
 		win_add_tag.hide()
+
+
+func _open_asset_book_window() -> void:
+	if asset_book_window == null:
+		return
+
+	asset_book_window.popup_centered(asset_book_window.min_size)
+
+
+func _close_asset_book_window() -> void:
+	if asset_book_window:
+		asset_book_window.hide()
 # -------------------------------------------------------------------
 # SOUND IMPORT / LIST  (parallel to sprites)
 # -------------------------------------------------------------------
